@@ -2,6 +2,7 @@
 export const APP = {
   title: 'FIGHT CARD',          // working title, shown on the poster and in the video
   fileName: 'fight-card',       // start of the saved video's file name
+  site: '',                     // where people can play it: goes into the caption for the post. tools/publish.py fills it in for the public version
   fps: 30,                      // frame rate of the recorded video
   videoBits: 6_000_000,
   audioBits: 128_000,

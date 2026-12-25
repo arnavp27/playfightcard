@@ -31,6 +31,16 @@ Then open http://localhost:8123. A laptop's camera shows more of the room than a
 
 Open the address it prints on a phone on the same Wi-Fi. The phone warns once about the certificate, because this Mac made it. Nothing is published, and Ctrl+C stops it.
 
+## Put it online
+
+    python3 tools/publish.py
+
+This makes `public/playfightcard`: only what the game needs, without the original pictures, the tools, this file or the git history. It also fills in the address, which goes into the caption under each post and into the preview other apps show for the link, and adds small pictures for phones that cannot read AVIF. Nothing is uploaded by the script.
+
+To publish, go to **Workers & Pages** in the Cloudflare dashboard, then **Create application**, **Get started**, **Drag and drop your files**. Name the project `playfightcard` and drag the folder in. After a change, run the script again and drag the folder in as a new deployment.
+
+The address and whether search engines may list the page are at the top of `tools/publish.py`. If the address changes, change it there and run the script again.
+
 ## Change things
 
 | What | Where |
@@ -56,6 +66,7 @@ Open the address it prints on a phone on the same Wi-Fi. The phone warns once ab
 | What the phone remembers (beaten villains, attempts, settings) | `js/record.js` |
 | Who can appear on the front page | `FACES` in `js/main.js` |
 | Cards, colours, effects | `js/art.js` |
+| The address, the preview text and what goes online | `tools/publish.py`; the preview picture is `icons/preview.png` |
 | Buttons and screens | `index.html`, `css/app.css`, `js/main.js` |
 
 A character appears only if it is in both `characters/characters.json` and `data/stats.json` and its picture exists; one without a picture is skipped. The stats list one number per name in `"stats"`, in that order. After changing numbers, run `tools/simulate.sh` to see how often each villain gets beaten.

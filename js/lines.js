@@ -6,6 +6,7 @@
 // the scariest villain on the wheel, the one you fought, your best hero, your worst one, your power, their threat,
 // the most your seven could have scored, how many villains you have beaten, and how many there are.
 // {try} is how often you have fought this villain, this time included.
+import { APP } from './config.js';
 
 /** The first thing anyone sees: a big line, and a smaller one that explains the game. */
 const HOOKS = [
@@ -48,7 +49,7 @@ export const hook = (facts, known, today) => { const [key, list] = today ? ['tod
 export function caption({ kind: how, facts }) {
   const kind = how === 'close' ? 'win' : (how === 'lose' || how === 'hopeless') && facts.try > 1 && Math.random() < 0.6 ? 'again' : how;
   const tag = (t) => fill(t, facts).toLowerCase().replace(/[^a-z0-9]/g, '');
-  return `${fill(any(`post ${kind}`, CAPTIONS[kind]), facts)}\n\n${[...new Set(TAGS.map(tag))].filter(Boolean).map((t) => `#${t}`).join(' ')}`;
+  return `${fill(any(`post ${kind}`, CAPTIONS[kind]), facts)}${APP.site ? `\nPlay it: ${APP.site}` : ''}\n\n${[...new Set(TAGS.map(tag))].filter(Boolean).map((t) => `#${t}`).join(' ')}`;
 }
 /** Everything that gets drawn, for checking that the lettering can write it. */
 export const drawn = () => [...HOOKS.flat(), ...PICKED.flat(), ...AGAIN.flat(), ...DAILY.flat()];
