@@ -35,7 +35,7 @@ Open the address it prints on a phone on the same Wi-Fi. The phone warns once ab
 
     python3 tools/publish.py
 
-This makes `public/playfightcard`: only what the game needs, without the original pictures, the tools, this file or the git history. It also fills in the address, which goes into the caption under each post and into the preview other apps show for the link, and adds small pictures for phones that cannot read AVIF. Nothing is uploaded by the script.
+This makes `public/playfightcard`: only what the game needs, without the original pictures, the tools, this file or the git history. It also fills in the address, which goes into the caption under each post and into the preview other apps show for the link, and packs the same files into one zip. Nothing is uploaded by the script. Phones that cannot read AVIF get the smaller pictures in `characters/small`.
 
 To publish, go to **Workers & Pages** in the Cloudflare dashboard, then **Create application**, **Get started**, **Drag and drop your files**. Name the project `playfightcard` and drag the folder in. After a change, run the script again and drag the folder in as a new deployment.
 

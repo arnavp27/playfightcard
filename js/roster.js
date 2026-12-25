@@ -58,14 +58,14 @@ export function trim(keep) {
 }
 
 async function fetchPicture(c) {
-  // The small picture, then a copy saved earlier in case the connection blinked, then the plain cutout for phones that cannot read AVIF.
+  // The picture, then a copy saved earlier in case the connection blinked, then a smaller one for phones that cannot read AVIF.
   // The first try always asks whether the picture has changed: an old one would not match the face position in the list.
-  const tries = [[c.src, 'no-cache'], [c.src, 'force-cache'], [`cutouts/${c.role === 'hero' ? 'heroes' : 'villains'}/${c.id}.png`, 'no-cache']];
+  const tries = [[c.src, 'no-cache'], [c.src, 'force-cache'], [`small/${c.id}.webp`, 'no-cache']];
   for (let attempt = 0; ; attempt++) {
     try {
       const [file, cache] = tries[attempt], r = await fetch(BASE + file, { cache });
       if (!r.ok) throw new Error(`${file}: ${r.status}`);
-      const url = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: /png$/.test(file) ? 'image/png' : 'image/avif' }));
+      const url = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: /webp$/.test(file) ? 'image/webp' : 'image/avif' }));
       const im = new Image();
       im.decoding = 'async';
       im.src = url;

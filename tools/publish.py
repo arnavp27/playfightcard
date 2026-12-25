@@ -3,11 +3,10 @@
 
     python3 tools/publish.py
 
-It ends up in public/, ready to be dragged into Cloudflare Pages. Nothing is uploaded by this script.
+It ends up in public/, as a folder and as one zip file, ready to be dragged into Cloudflare Pages. Nothing is uploaded by this script.
 Run it again after every change, then upload the folder again.
 """
-import html, json, re, subprocess, sys
-from concurrent.futures import ThreadPoolExecutor
+import html, json, re, sys, zipfile
 from pathlib import Path
 
 SITE = 'playfightcard.pages.dev'   # the address. With a domain of your own, put that here
@@ -17,8 +16,7 @@ ABOUT = 'Film yourself rolling 7 random heroes against 1 villain. Free, nothing 
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'public' / SITE.split('.')[0]
-SMALL = Path.home() / 'Library' / 'Caches' / 'fight-card-public'      # the pictures for older phones, kept so they are only made once
-WANTED = ['index.html', 'manifest.webmanifest', 'css', 'js', 'data', 'icons', 'characters/characters.json', 'characters/web']
+WANTED = ['index.html', 'manifest.webmanifest', 'css', 'js', 'data', 'icons', 'characters/characters.json', 'characters/web', 'characters/small']
 MOST_FILES, MOST_BYTES = 1000, 25 * 1024 * 1024                       # what Cloudflare takes when a folder is dragged in
 PRIVATE = re.compile(rb'/Users/|file://|localhost:\\d|BEGIN [A-Z ]*PRIVATE KEY')
 
@@ -41,27 +39,6 @@ def config(text):
     return text.replace("site: ''", f"site: '{SITE}'")
 
 
-def older_phones():
-    """Phones that cannot read AVIF ask for a PNG. The originals are 1200 high and a megabyte each, so they get smaller ones."""
-    SMALL.mkdir(parents=True, exist_ok=True)
-    jobs = []
-    for role in ('heroes', 'villains'):
-        for src in sorted((ROOT / 'characters' / 'cutouts' / role).glob('*.png')):
-            if not (ROOT / 'characters' / 'web' / f'{src.stem}.avif').exists():
-                continue
-            jobs.append((role, src, SMALL / f'{src.stem}-{int(src.stat().st_mtime)}.png'))
-
-    def make(job):
-        role, src, small = job
-        if not small.exists():
-            r = subprocess.run(['/usr/bin/sips', '-Z', '520', str(src), '--out', str(small)], capture_output=True, text=True)
-            if r.returncode or not small.exists():
-                sys.exit(f'Could not make a small picture of {src.name}: {r.stderr}')
-        return f'characters/cutouts/{role}/{src.name}', small.read_bytes()
-    with ThreadPoolExecutor(4) as pool:
-        return dict(pool.map(make, jobs))
-
-
 def headers():
     robots = '' if LISTED else '  X-Robots-Tag: noindex\n'
     return ('/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Referrer-Policy: no-referrer\n'
@@ -74,7 +51,7 @@ MISSING = f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="v
 
 
 def main():
-    files = older_phones()
+    files = {}
     for name in WANTED:
         src = ROOT / name
         for f in ([src] if src.is_file() else sorted(p for p in src.rglob('*') if p.is_file())):
@@ -93,6 +70,9 @@ def main():
     lost = [i for i in known if f'characters/web/{i}.avif' not in files]
     if lost:
         sys.exit('No picture for: ' + ', '.join(sorted(lost)))
+    plain = [i for i in known if f'characters/small/{i}.webp' not in files]
+    if plain:
+        print('Phones that cannot read AVIF will not see: ' + ', '.join(sorted(plain)))
     big = max(files, key=lambda n: len(files[n]))
     if len(files) > MOST_FILES or len(files[big]) > MOST_BYTES:
         sys.exit(f'Too much for a drag-and-drop upload: {len(files)} files, {big} is {len(files[big]) / 1e6:.1f} MB.')
@@ -109,8 +89,13 @@ def main():
             f.unlink()
         elif f.is_dir() and not any(f.iterdir()):
             f.rmdir()
+    pack = OUT.with_suffix('.zip')
+    with zipfile.ZipFile(pack, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for name in sorted(files):
+            z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), files[name], zipfile.ZIP_DEFLATED, 9)
     print(f'{OUT.relative_to(ROOT)}: {len(files)} files, {sum(map(len, files.values())) / 1e6:.1f} MB, {changed} new or changed.')
-    print(f'Drag that folder into Cloudflare Pages. The game will be at https://{SITE}/' + ('' if LISTED else '  (search engines are told not to list it)'))
+    print(f'{pack.relative_to(ROOT)}: the same in one file, {pack.stat().st_size / 1e6:.1f} MB.')
+    print(f'Drag either one into Cloudflare Pages. The game will be at https://{SITE}/' + ('' if LISTED else '  (search engines are told not to list it)'))
 
 
 if __name__ == '__main__':

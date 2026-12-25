@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 KEYS = Path.home() / 'Library' / 'Caches' / 'fight-card-phone'
 # Only these are served, so notes, tools and hidden files stay on the Mac.
-ALLOWED = ('index.html', 'manifest.webmanifest', 'css/', 'js/', 'data/', 'icons/', 'characters/characters.json', 'characters/web/', 'characters/cutouts/')
+ALLOWED = ('index.html', 'manifest.webmanifest', 'css/', 'js/', 'data/', 'icons/', 'characters/characters.json', 'characters/web/', 'characters/small/')
 TYPES = {'.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.avif': 'image/avif', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8'}
 
 
