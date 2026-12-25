@@ -1,5 +1,5 @@
 // The soundtrack: an original beat, played live by a handful of synthesised instruments. Nothing is sampled or borrowed.
-// It follows the fight: tense while the villain is chosen, a layer more for every hero, bare at the final bell, then a party or a joke.
+// It starts with the first tap and follows the fight: tense while the villain is chosen, a layer more for every hero, bare at the final bell, then a party or a joke.
 import { audio, through } from './audio.js';
 
 let S = 60 / 132 / 4; // one sixteenth note, in seconds
@@ -80,6 +80,17 @@ const CHORDS = [[196, 246.9, 293.7], [146.8, 220, 293.7], [164.8, 246.9, 329.6],
 // ---- the parts: what each one plays on sixteenth i of bar b -------------------------------------------------
 
 const PARTS = {
+  /** Getting ready. The tune on its own first, then the drums walk in, and every sixteen bars they step out again. n counts bars since the first tap. */
+  menu(k, t, b, i, L, n) {
+    const root = E1 * ROOT[b], m = HOOK[b][i], drums = n % 16 >= 2, full = n % 16 >= 8;
+    if (!n && !i) band.bass(k, t, E1 * 2, S * 6, 1);
+    if (i === 0) band.pad(k, t, [root * 4, root * 6, root * 8], S * 16, 1.5);
+    if (m !== undefined) { band[lead](k, t, note(m), full ? 0.75 : 0.62, 0.26); band.pluck(k, t + S * 3, note(m), 0.3); if (full) band[lead](k, t, note(m - 12), 0.4, 0.24); } // each note answered by a soft echo
+    if (!drums) return;
+    if (kicks.includes(i)) band.bass(k, t, root * (i === kicks[2] && b % 2 ? 1.5 : 1), S * 3.4, 0.7);
+    if (i === 0 || i === 10) band.kick(k, t, 0.6); if (i === 8) band.clap(k, t, 0.55);
+    if (i % 2 === 0) band.hat(k, t, i % 4 ? 0.5 : 0.32); if (full && i === 14) band.hat(k, t, 0.5, true);
+  },
   /** Who is it going to be? A clock, and something large moving underneath. */
   reel(k, t, b, i) { if (i % 4 === 0) band.kick(k, t, 0.55 + b * 0.12); if (i % 2 === 0) band.hat(k, t, 0.55 + (b * 16 + i) * 0.012); if (i % 8 === 4) band.hat(k, t, 0.6, true); if (i === 0) { band.pad(k, t, [82.4, 123.5, 164.8], S * 16, 1.6); if (b % 2 === 0) band.rise(k, t, S * 20, 0.6); } if (i % 4 === 2) band.pluck(k, t, note([-12, -9, -13, -12][(b + i / 4) & 3]), 0.8); },
   /** They are here. */
@@ -121,24 +132,25 @@ const PARTS = {
     const n = [{ 0: -12, 6: -9, 8: -10, 12: -12 }, { 0: -13, 8: -17 }, { 0: -14, 6: -10, 8: -12, 12: -14 }, { 0: -13, 4: -17, 8: -20 }][b][i]; if (n !== undefined) k.tone(t, note(n), note(n) * 0.99, 0.12, 0.42, 'triangle', { a: 0.01, hold: 0.07 });
   },
 };
-const PACE = { lose: 0.8 }; // the joke takes its time
+const PACE = { lose: 0.8, menu: 0.94 }; // the joke takes its time, and nobody rushes before a fight
 
 // ---- the conductor -------------------------------------------------------------------------------------------
 
-let part = null, next = 0, count = 0, level = 0, timer = 0, held = false;
+let part = null, next = 0, count = 0, level = 0, timer = 0, held = false, clock = null;
 
 export const music = {
   get part() { return part; },
   /** Every villain has a theme of their own: a melody, an instrument to play it on and a pace. The tougher they are, the faster it goes. */
-  theme({ id, fx, threat }) {
-    let h = 7; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  theme(v) {
+    if (!v) { HOOK = HOOKS[0]; kicks = KICKS[0]; lead = 'bell'; S = 60 / 132 / 4; return; } // nobody chosen yet: the game's own tune
+    const { id, fx, threat } = v; let h = 7; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     HOOK = HOOKS[h % HOOKS.length]; kicks = KICKS[(h >>> 5) % KICKS.length]; lead = LEADS[fx] || 'bell';
     S = 60 / (124 + Math.max(0, Math.min(23, threat - 70)) * 0.75) / 4;
   },
   /** Start a part right now, on its first beat, so it lands together with what is on screen. */
   play(name, L = 0) {
-    level = L; const a = audio.score; part = name; count = 0; if (!a) return;
-    next = a.ctx.currentTime + 0.02; clearInterval(timer); timer = setInterval(() => this.pump(), 45); this.pump();
+    level = L; const a = audio.score; part = name; count = 0; next = a ? a.ctx.currentTime + 0.02 : -1; // no sound yet: it starts as soon as there is
+    clearInterval(timer); timer = setInterval(() => this.pump(), 45); this.pump();
   },
   /** More or less going on, without missing a beat. */
   level(L) { level = L; },
@@ -149,8 +161,8 @@ export const music = {
   pump(ahead = 0.16) {
     const a = audio.score; if (!a || !part || held) return;
     const pace = S / (PACE[part] || 1);
-    if (next < a.ctx.currentTime - 0.3) next = a.ctx.currentTime + 0.02; // the page was asleep
-    while (next < a.ctx.currentTime + ahead) { const t = next, i = count % 16, b = Math.floor(count / 16) % 4; through((k) => PARTS[part](k, t, b, i, level)); count++; next += pace; }
+    if (clock !== a.ctx || next < a.ctx.currentTime - 0.3) { clock = a.ctx; next = a.ctx.currentTime + 0.02; } // the page was asleep, or the microphone brought a new sound engine with a new clock: carry on from the same bar
+    while (next < a.ctx.currentTime + ahead) { const t = next, i = count % 16, n = Math.floor(count / 16); through((k) => PARTS[part](k, t, n % 4, i, level, n)); count++; next += pace; }
   },
   /** Milliseconds until the next beat that is at least min away, so things can land on it. */
   beat(min = 0, every = 4) { const a = audio.score; if (!a || !part) return min; const pace = S / (PACE[part] || 1); let at = next - pace * ((count % every) || 0); if (count % every) at += pace * every; let ms = (at - a.ctx.currentTime) * 1000; const beat = pace * every * 1000; while (ms < min) ms += beat; while (ms - beat >= min) ms -= beat; return ms; },

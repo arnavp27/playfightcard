@@ -174,8 +174,21 @@ function home() {
   leave(); noCam = false; closeAlbum();
   if (picked || special) { picked = ''; special = false; lines.villain = null; }
   camera.stop(); audio.mic(null);
-  show('start'); standing();
+  show('start'); standing(); lobby();
   if (roster.length) requestAnimationFrame(poster);
+}
+
+/**
+ * Music while nobody is fighting. It starts with the very first tap, so you know the sound works before the film rolls.
+ * A villain you picked brings their own theme. Build a Fighter keeps its quiet.
+ */
+let theirs = null;
+function lobby() {
+  const screen = body.dataset.screen, on = screen === 'start' ? audio.ready : screen === 'album' || (screen === 'check' && mode === 'villain');
+  if (!on) { if (music.part === 'menu') music.stop(); return; }
+  const foe = screen !== 'check' || !roster.length ? '' : special ? daily(day(), roster).villain.id : picked;
+  if (music.part === 'menu' && theirs === foe) return;
+  theirs = foe; music.theme(roster.find((c) => c.id === foe)); music.play('menu');
 }
 
 const day = () => { const d = new Date(), two = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
@@ -198,7 +211,7 @@ function standing() {
 }
 
 function album() {
-  show('album');
+  show('album'); lobby();
   const all = roster.filter((c) => c.role === 'villain'), n = all.filter((c) => record.beaten[c.id]).length;
   $('album-count').textContent = n ? `${n} of ${all.length} beaten. Tap one to fight them.` : 'Tap one to fight them.';
   openAlbum($('foes'), all, { pick: (c) => { haptic(); closeAlbum(); picked = c.id; lines.villain = null; getReady('villain'); }, done: (c) => trim(needed({ cast: { heroes: onPoster, villains: roster.filter((q) => q !== c && q.pending) } })) });
@@ -240,7 +253,9 @@ async function getReady(m) {
   stage.scene = null; mood = 0;
   stage.backdrop = backdrop;
   stage.start();
-  show('check');
+  show('check'); lobby();
+  if (audio.muted) toast('Sound is off. Tap Sound to turn it on.', 4200);
+  body.classList.toggle('open', m === 'villain');
   if (noCam && voice && !camera.mic && await camera.startMic()) audio.mic(camera.stream, true);
   if (noCam || (camera.on && camera.alive)) return settings();
   $('ask').hidden = true; $('set').hidden = true;
@@ -261,8 +276,8 @@ async function openCamera() {
 }
 
 function settings() {
-  $('ask').hidden = true; $('set').hidden = false;
-  body.classList.toggle('cam', camera.on);
+  $('ask').hidden = true; $('set').hidden = false; lobby();
+  body.classList.toggle('cam', camera.on); body.classList.toggle('loose', camera.on && mode === 'villain' && camera.loose);
   $('handle').value = keep.get('handle', '');
   press($('mic'), camera.mic && voice !== false); press($('snd'), !audio.muted); press($('snd2'), !audio.muted); press($('tunes'), audio.music); $('tunes').hidden = mode !== 'villain';
   const can = canRecord();
@@ -277,7 +292,7 @@ function settings() {
 const press = (b, v) => b.setAttribute('aria-pressed', v ? 'true' : 'false');
 
 function backdrop(g, t) {
-  if (camera.on) { camera.paint(g, t); art.scrim(g); } else art.arenaBackdrop(g, t, match ? '' : handle() ? handle().slice(1) : 'YOU', mood, stage.calm);
+  if (camera.on) { camera.paint(g, t, mode === 'villain'); art.scrim(g, mode === 'villain'); } else art.arenaBackdrop(g, t, match ? '' : handle() ? handle().slice(1) : 'YOU', mood, stage.calm);
 }
 
 // ---- play -------------------------------------------------------------------------------
@@ -288,7 +303,7 @@ async function play(film) {
   filming = film && canRecord();
   if (clip) { URL.revokeObjectURL(clip.url); clip = null; }
   body.classList.toggle('dry', !filming);
-  show('play');
+  music.stop(); show('play');
   over(false);
   stage.reset(); stage.scene = null; mood = 0;
   if (navigator.wakeLock) navigator.wakeLock.request('screen').then((w) => { wake = w; }).catch(() => {});
@@ -341,6 +356,14 @@ function startTake(sound = true) {
   roll();
 }
 
+/** Write a fight down, once: after the ending, or earlier if they stop filming before it is over. */
+function book(m) {
+  const r = m && (m.result || m.early); if (!r || m.booked) return r;
+  m.booked = true; m.result = last = r; mood = r.win ? 1 : -1;
+  if (r.mode === 'villain') { record.add(r); if (r.win) picked = ''; if (!special) settle(prepare('villain'), m.villain, { win: r.win, known: !!picked }); }
+  return r;
+}
+
 async function fight(line, sound) {
   const opt = { handle: handle(), roster, record };
   match = mode === 'villain' ? new VillainMatch(stage, line, opt) : new BuildMatch(stage, line, opt);
@@ -351,9 +374,7 @@ async function fight(line, sound) {
   const run = match.run();
   // The first frame of the video is what people see before they press play, so the opening line is on screen before the film rolls.
   if (filming && mode === 'villain') { stage.draw(); startTake(sound); }
-  const r = last = match.result = await run;
-  mood = r.win ? 1 : -1;
-  if (r.mode === 'villain') { record.add(r); if (r.win) picked = ''; if (!special) settle(prepare('villain'), match.villain, { win: r.win, known: !!picked }); }
+  match.result = await run; book(match);
   over(true);
 }
 
@@ -363,7 +384,8 @@ function over(yes) {
 }
 
 function leave() {
-  music.stop();
+  if (mode === 'villain') book(match);
+  if (music.part !== 'menu') music.stop(); // the tune between fights plays on while you look around
   stage.reset(); stage.scene = null; match = null;
   if (take) { take.drop(); take = null; }
   $('clock').hidden = true; $('pause').hidden = true;
@@ -372,7 +394,7 @@ function leave() {
 
 async function finish() {
   if (!take) return;
-  const t = take, { cover = null, result = null } = match || {}; take = null;
+  const t = take, result = book(match) || null, { cover = null } = match || {}; take = null;
   $('clock').hidden = true;
   const r = await t.stop();
   if (r.blob.size < 2000) { toast('That take did not save. Try once more.'); leave(); show('check'); settings(); return; }
@@ -470,6 +492,7 @@ const click = (id, fn) => $(id).addEventListener('click', fn);
 for (const b of document.querySelectorAll('.bout')) b.addEventListener('click', () => { haptic(); getReady(b.dataset.mode); });
 click('book', () => { haptic(); audio.unlock(); album(); });
 click('today', () => { haptic(); picked = ''; special = true; lines.villain = null; getReady('villain'); });
+$('start').addEventListener('click', () => { audio.unlock().then(() => { if (body.dataset.screen === 'start') lobby(); }); }); // a tap on the poster is enough
 click('album-back', home);
 click('back', () => { asking++; const from = picked; home(); if (from) album(); });
 click('ask-go', async () => {
@@ -500,6 +523,18 @@ click('mic', async () => {
   if (camera.stream && camera.stream.getAudioTracks().length) { audio.mic(camera.stream); press(b, true); return; }
   if (await (camera.on ? Promise.resolve(false) : camera.startMic())) { audio.mic(camera.stream, true); press(b, true); } else { voice = null; toast('The microphone is blocked for this page.'); }
 });
+// Get ready: a laptop's picture can be dragged and sized until the player's face is in the outline.
+const fingers = new Map();
+try { Object.assign(camera.frame, JSON.parse(keep.get('frame', '{}'))); camera.move(0, 0); } catch { /* never moved */ }
+const framing = () => body.dataset.screen === 'check' && body.classList.contains('loose'), framed = () => keep.set('frame', JSON.stringify(camera.frame));
+$('stage').addEventListener('pointerdown', (e) => { if (!framing()) return; fingers.set(e.pointerId, [e.clientX, e.clientY]); try { $('stage').setPointerCapture(e.pointerId); } catch { /* it still follows while over the picture */ } });
+$('stage').addEventListener('pointermove', (e) => {
+  const was = fingers.get(e.pointerId); if (!was || !framing()) return;
+  const k = W / $('stage').clientWidth, others = [...fingers].filter(([id]) => id !== e.pointerId).map(([, p]) => p), far = (p) => (others.length ? Math.hypot(p[0] - others[0][0], p[1] - others[0][1]) : 0), now = [e.clientX, e.clientY], share = others.length ? 0.5 : 1;
+  camera.move((now[0] - was[0]) * k * share, (now[1] - was[1]) * k * share, others.length && far(was) > 20 ? far(now) / far(was) : 1); fingers.set(e.pointerId, now);
+});
+for (const ev of ['pointerup', 'pointercancel']) $('stage').addEventListener(ev, (e) => { if (fingers.delete(e.pointerId)) framed(); });
+$('stage').addEventListener('wheel', (e) => { if (!framing()) return; e.preventDefault(); camera.move(0, 0, Math.exp(-e.deltaY * 0.0022)); framed(); }, { passive: false });
 $('handle').addEventListener('input', (e) => { const v = e.target.value.replace(/^@+/, '').replace(/[^A-Za-z0-9._-]/g, ''); if (v !== e.target.value) e.target.value = v; keep.set('handle', v); });
 $('handle').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
 

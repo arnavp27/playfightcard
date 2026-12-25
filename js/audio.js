@@ -10,6 +10,13 @@ const LOUD = 0.42; // the soundtrack next to the effects
 // Opening the microphone can change an iPhone's sample rate, which makes an engine built earlier crackle.
 const REBUILD = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
 
+/**
+ * What the phone thinks this page is. An iPhone on silent mutes a page that only plays sounds, unless it says it is a player ('playback').
+ * With the camera on, the phone knows best by itself ('auto').
+ */
+export function session(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch { /* only Safari has it */ } }
+let told = false;
+
 export const audio = {
   get ready() { return !!ctx && ctx.state === 'running'; },
   get stream() { return tape && tape.stream; },
@@ -21,6 +28,7 @@ export const audio = {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return Promise.resolve();
+      if (!told) { told = true; session('playback'); }
       try { ctx = new AC({ latencyHint: 'interactive' }); } catch { return Promise.resolve(); }
       game = ctx.createGain(); game.gain.value = muted ? 0 : 0.8;
       const squash = ctx.createDynamicsCompressor();
@@ -279,7 +287,6 @@ export const sfx = {
   /** One blow in a villain's own style. v: how loud. */
   strike(kind, v = 1) { if (!on()) return; const t = now(); (STYLE[kind] || STYLE.smash)(t, v); },
   tack(p) { if (!on()) return; const t = now(); thud(t, 150 + p * 70, 56, 0.1, 0.36); noise(t, 0.022, 0.2, { f0: 2600 + p * 900, q: 1 }); },
-  siren() { if (!on()) return; const t = now(); for (let i = 0; i < 3; i++) { tone(t + i * 0.36, 560, 980, 0.02, 0.24, 'square', { a: 0.012, hold: 0.15, lp: 1900 }); tone(t + i * 0.36 + 0.18, 980, 560, 0.02, 0.24, 'square', { a: 0.012, hold: 0.14, lp: 1900 }); } },
 
   // The big finish, in the order it plays.
   /** The best hero cuts in. */
@@ -323,6 +330,29 @@ export const sfx = {
   /** The best hero bursts up. */
   hero() { if (!on()) return; const t = now(); noise(t, 0.22, 0.34, { f0: 420, f1: 4800, q: 0.8, a: 0.09 }); thud(t + 0.1, 180, 44, 0.4, 0.8); noise(t + 0.1, 0.8, 0.16, { type: 'highpass', f0: 6000, f1: 4200, q: 0.4 }); for (const [i, f] of [784, 988, 1175, 1568, 1976].entries()) tone(t + 0.12 + i * 0.045, f, f, 0.3, 0.09, 'triangle'); },
   firework(v = 1) { if (!on()) return; const t = now(); thud(t, 150, 52, 0.2, 0.3 * v); noise(t, 0.2, 0.24 * v, { f0: 1600, f1: 240, q: 0.5 }); for (let i = 0; i < 9; i++) noise(t + 0.16 + Math.random() * 0.75, 0.012, 0.08 * v, { f0: 3500 + Math.random() * 4500, q: 2 }); },
+  // The end, one hero after the other. Quiet, so there is time to listen.
+  /** The one thing the villain does. A snap of the fingers, or something like it. */
+  sign(kind) {
+    if (!on()) return; const t = now();
+    if (kind === 'dust') { noise(t, 0.02, 2.2, { f0: 2100, f1: 3000, q: 1.6 }); noise(t + 0.012, 0.05, 1.5, { f0: 1500, q: 2.4 }); tone(t, 1750, 900, 0.05, 0.3, 'triangle'); noise(t + 0.03, 0.9, 0.16, { f0: 1700, f1: 700, q: 0.8 }); return; }
+    STYLE[kind] ? STYLE[kind](t, 0.55) : STYLE.smash(t, 0.5);
+  },
+  /** One of them goes. p: 0 for the first, 1 for the last. */
+  vanish(kind, p) {
+    if (!on()) return; const t = now(), v = 0.55 + p * 0.25;
+    if (kind === 'fire') { noise(t, 1.1, 0.5 * v, { type: 'lowpass', f0: 420, f1: 1700, q: 0.7, a: 0.35 }); for (let i = 0; i < 16; i++) noise(t + any(0.1, 1.6), 0.014, 0.2 * v, { f0: any(1800, 5200), q: 2 }); }
+    else if (kind === 'cosmic') { tone(t, 520, 70, 0.5, 0.2 * v, 'sine', { a: 0.9 }); noise(t, 0.4, 0.34 * v, { f0: 2600, f1: 240, q: 1.6, a: 0.9 }); }
+    else if (kind === 'magic') { for (let i = 0; i < 9; i++) { const f = any(900, 3200); tone(t + any(0, 1.2), f, f * 1.02, 0.4, 0.07 * v, 'triangle'); } noise(t, 0.8, 0.22 * v, { f0: 2400, f1: 5200, q: 2, a: 0.4 }); }
+    else if (kind === 'shadow' || kind === 'goo') { tone(t, 150, 52, 1.1, 0.24 * v, 'sawtooth', { a: 0.2, lp: 420 }); for (let i = 0; i < 7; i++) noise(t + any(0.1, 1.2), 0.1, 0.4 * v, { f0: any(260, 760), f1: any(110, 200), q: 6 }); }
+    else if (kind === 'smash') { thud(t, 150, 32, 0.8, 0.7 * v, 1); noise(t + 0.02, 0.9, 0.4 * v, { type: 'lowpass', f0: 1500, f1: 90, q: 0.5 }); }
+    else if (kind === 'metal') { clang(t, 190 + p * 120, 1.3, 0.16 * v); noise(t, 0.7, 0.34 * v, { f0: 700, f1: 3600, q: 3, a: 0.5 }); }
+    else if (kind === 'claw') { noise(t, 0.12, 0.8 * v, { f0: 6400, f1: 1600, q: 2 }); tone(t + 0.03, 4300, 4250, 0.7, 0.05 * v, 'triangle'); noise(t + 0.7, 0.5, 0.24 * v, { type: 'lowpass', f0: 900, f1: 120, q: 0.6 }); }
+    else if (kind === 'shock') { for (let i = 0; i < 12; i++) tone(t + any(0, 1.1), any(900, 4200), any(200, 700), 0.05, 0.12 * v, 'square', { lp: 4200 }); }
+    else if (kind === 'water') { noise(t, 1, 0.5 * v, { type: 'lowpass', f0: 500, f1: 2600, q: 0.6, a: 0.35 }); for (let i = 0; i < 6; i++) { const f = any(280, 620); tone(t + any(0.3, 1.3), f, f * 2, 0.06, 0.07 * v); } }
+    else { noise(t, 1.1, 0.42 * v, { f0: 900, f1: 3200, q: 0.8, a: 0.55 }); noise(t + 0.3, 1.2, 0.16 * v, { type: 'highpass', f0: 4200, f1: 6800, q: 0.4, a: 0.4 }); } // sand on the wind
+  },
+  /** Their own tune once more, slowly and from far away. */
+  farewell(id) { if (!on()) return; const t = now(), { notes } = tuneOf(id); notes.forEach((f, i) => tone(t + i * 0.26, f, f, 0.7, 0.085, 'sine', { a: 0.02 })); },
   // The big defeat, in the order it plays.
   /** Their health bar filling back up. */
   heal() { if (!on()) return; const t = now(); for (let i = 0; i < 7; i++) tone(t + i * 0.04, 330 * Math.pow(1.122, i), 330 * Math.pow(1.122, i), 0.06, 0.22, 'square', { lp: 2600 }); },

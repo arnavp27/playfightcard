@@ -9,13 +9,13 @@
 
 /** The first thing anyone sees: a big line, and a smaller one that explains the game. */
 const HOOKS = [
-  ['7 RANDOM HEROES', 'CAN I STILL WIN?'],
+  ['7 RANDOM HEROES', 'CAN THEY BEAT 1 VILLAIN?'],
   ['PLEASE NOT {boss}', '7 RANDOM HEROES VS 1 VILLAIN'],
   ['WHO AM I FIGHTING?', 'I ONLY GET 7 RANDOM HEROES'],
   ['COULD YOU WIN THIS?', '7 RANDOM HEROES VS 1 VILLAIN'],
   ['GUESS MY SCORE', '7 RANDOM HEROES VS 1 VILLAIN'],
   ['ANYONE BUT {boss}', 'I ONLY GET 7 RANDOM HEROES'],
-  ['I CAN\'T PICK MY TEAM', 'ONLY WHERE THEY FIGHT'],
+  ['I CAN\'T PICK MY TEAM', '7 RANDOM HEROES VS 1 VILLAIN'],
 ];
 /** When you picked the villain yourself. From the second try on, the small line counts the attempts: good for a series. */
 const PICKED = [['CAN I BEAT {villain}?', '7 RANDOM HEROES VS 1 VILLAIN'], ['TODAY I BEAT {villain}', '7 RANDOM HEROES VS 1 VILLAIN']];
@@ -28,8 +28,8 @@ const DAILY = [['TODAY\'S FIGHT', 'SAME HEROES FOR EVERYONE'], ['TODAY IT\'S {vi
 const ENDS = {
   win: ['WHO SHOULD I FIGHT NEXT?', 'CAN YOU BEAT MY {power}?', 'WHO WAS THE REAL MVP?', 'RATE THIS TEAM 1 TO 10', 'COULD YOU BEAT {villain}?'],
   close: ['WAS THAT LUCK OR SKILL?', 'WHO SHOULD I FIGHT NEXT?', 'CAN YOU BEAT MY {power}?'],
-  lose: ['WHERE DID I GO WRONG?', 'WHAT WOULD YOU CHANGE?', 'WOULD YOU HAVE WON?', 'WHO DO YOU BLAME?'],
-  hopeless: ['WHO WOULD YOU NEED?', 'COULD ANYONE WIN THIS?', 'WHO DO YOU BLAME?'],
+  lose: ['WHERE DID I GO WRONG?', 'WHAT WOULD YOU CHANGE?', 'WOULD YOU HAVE WON?'],
+  hopeless: ['WHO WOULD YOU NEED?', 'COULD ANYONE WIN THIS?', 'WHO SHOULD I FIGHT NEXT?'],
   dailywin: ['SAME HEROES. BEAT MY {power}?', 'WHAT DID YOU GET TODAY?'],
   dailylose: ['IT CAN BE DONE. CAN YOU?', 'WHAT DID YOU GET TODAY?'],
 };
@@ -37,7 +37,7 @@ const ENDS = {
 /** Ready to paste under the post. Any characters are fine here. */
 const CAPTIONS = {
   win: ['7 random heroes vs {villain}. {power} beats {threat} 🏆 Who should I fight next?', '{mvp} carried this whole team. {power} vs {villain}\'s {threat}. Can you beat that?', '{villain} looked unbeatable. {power} to {threat} 💪 Who is next?'],
-  lose: ['Lost to {villain}, {power} to {threat} 💀 Yes, I blame {worst}. What would you change?', 'Same 7 heroes, better spots: {best}. I got {power}. Would you have seen it?', '{villain} did not even break a sweat. {power} vs {threat}. Where did I go wrong?'],
+  lose: ['Lost to {villain}, {power} to {threat} 💀 Yes, I blame {worst}. What would you change?', 'Same 7 heroes, better spots: {best}. I got {power}. Would you have seen it?', '{villain} is still standing. {power} vs {threat}. Where did I go wrong?'],
   again: ['Attempt {try} at {villain} with 7 random heroes: {power} vs {threat} 💀 What would you change?', 'Attempt {try}. {villain} still standing. Got {power}, needed {threat}.'],
   dailywin: ['Today\'s fight: {villain}. Everyone gets the same heroes. {power} on try {try}, best possible is {best} 🏆 What did you get?', 'Same villain, same heroes for everyone today. I got {power}. Beat that 👇'],
   dailylose: ['Today\'s fight: {villain}. Everyone gets the same heroes and it can be won. I got {power} on try {try} 💀 What did you get?', 'Same villain, same heroes for everyone today. {villain} got me, {power} to {threat}. Can you do it?'],

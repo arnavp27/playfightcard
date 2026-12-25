@@ -207,6 +207,8 @@ const glyphs = {
     return { w: W, add: [[[0, 0, R], [W, 0, R], [W, 47, 12], [x1, 60, 4], [x1, 71], [x0, 71], [x0, 50, 6], [W - s, 41, 7], [W - s, t, r], [s, t, r], [s, a], [0, a]], rect(x0, H - s * 0.98, x1, H)] };
   },
   '/'(m) { const W = 0.62 * m.u + 4, d = m.s * 0.85; return { w: W, add: [[[W - d, -4], [W, -4], [d, H + 4], [0, H + 4]]] }; },
+  '<'(m) { const W = 0.78 * m.u, a = m.s * 0.62, b = m.s * 1.25; return { w: W, add: [[[W, 14], [W, 14 + b], [a * 1.7, 50], [W, 86 - b], [W, 86], [0, 50 + a * 0.75], [0, 50 - a * 0.75]]] }; },
+  '>'(m) { const g = glyphs['<'](m); return { w: g.w, add: g.add.map((p) => p.map(([x, y]) => [g.w - x, y]).reverse()) }; },
   '+'(m) { const W = 0.8 * m.u, s = m.s * 0.86, t = m.t * 0.95, c = 52, h = W / 2; return { w: W, add: [rect((W - s) / 2, c - h, (W + s) / 2, c + h), rect(0, c - t / 2, W, c + t / 2)] }; },
   '_'(m) { const W = 0.8 * m.u; return { w: W, add: [rect(0, H - m.t * 0.7, W, H)] }; },
   '#'(m) {

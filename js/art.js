@@ -178,7 +178,7 @@ export function prompt(g, text, cx, y, h, t, { max = 420, pressed = false, calm 
 }
 
 /** Title and handle, small, just below the part the apps cover. */
-export function masthead(g, title, handle) {
+export function masthead(g, title, handle, right = false) {
   const c = memo(`mh|${title}|${handle}`, () => {
     const ch = 17, h = 31, a = typeWidth(title, ch, { u: 54, track: 5 }) + 22, b = handle ? typeWidth(handle, ch, { u: 46, track: 5 }) + 22 : 0;
     return sheet(a + b, h, (q) => {
@@ -187,7 +187,7 @@ export function masthead(g, title, handle) {
       if (b) { q.fillStyle = INK; q.fillRect(a, 0, b, h); drawType(q, handle, a + 11, (h - ch) / 2, ch, { u: 46, track: 5, fill: BONE }); }
     });
   });
-  g.drawImage(c, 18, 159);
+  g.drawImage(c, right ? W - 18 - c.width : 18, 159);
 }
 
 /** Capitals with a hard ink edge, for words that sit straight on the camera picture. */
@@ -210,14 +210,14 @@ export function shout(g, text, cx, y, h, { w = 0, fill = BONE, edge = INK, ew = 
 // ---- the villain ---------------------------------------------------------------------
 
 /** Panel with the villain bursting out of the top. r = { x, y, w, h, over } */
-export function villainPanel(g, c, r, { t = 0, flash = 0, dy = 0, breathe = true, mad = 0 } = {}) {
+export function villainPanel(g, c, r, { t = 0, flash = 0, dy = 0, breathe = true, mad = 0, size = 0.44, at = 0.3 } = {}) {
   const m = Math.max(5, r.w * 0.018);
   g.fillStyle = BONE; box(g, r.x, r.y, r.w, r.h, 6); g.fill();
   const key = `f|${c.id}|${Math.round(r.w / 40)}`;
   const f = memo(key, () => sheet(360, 280, (q) => field(q, 0, 0, 360, 280, c.color)));
   g.drawImage(f, r.x + m, r.y + m, r.w - m * 2, r.h - m * 2);
   if (!c.cut) return;
-  const p = pose(c, r.w - m * 2, r.h, 0.44, 0.3);
+  const p = pose(c, r.w - m * 2, r.h, size, at);
   const b = breathe ? 1 + Math.sin(t * 2.1) * 0.012 + mad * 0.05 : 1;
   g.save();
   g.beginPath(); g.rect(r.x + m, r.y - r.over, r.w - m * 2, r.h + r.over - m); g.clip();
@@ -319,8 +319,7 @@ export function arenaBackdrop(g, t, name, mood = 0, calm = false) {
   for (const [y, c] of [[868, '#E4402F'], [968, BONE], [1068, '#3C6BEA']]) { g.strokeStyle = c; g.beginPath(); g.moveTo(-10, y); g.quadraticCurveTo(360, y + 22 + Math.sin(t * 2 + y) * 3, 730, y); g.stroke(); }
 }
 
-let veil = null;
-/** Darken the edges of the camera picture a little so lettering always has something to sit on. */
+let veil = null, haze = null;
 /** The winner's colour pours in from the edges and leaves the player's face alone. */
 export function flood(color) {
   return memo(`flood|${color}`, () => sheet(180, 320, (q) => {
@@ -330,7 +329,15 @@ export function flood(color) {
   }));
 }
 
-export function scrim(g) {
+/** Darken the edges of the camera picture a little so lettering always has something to sit on. thin: less of it, and none on the player's face. */
+export function scrim(g, thin = false) {
+  if (thin) {
+    if (!haze) haze = sheet(W, H, (q) => {
+      let k = q.createLinearGradient(0, 0, 0, 350); k.addColorStop(0, 'rgba(20,17,15,.55)'); k.addColorStop(0.6, 'rgba(20,17,15,.32)'); k.addColorStop(1, 'rgba(20,17,15,0)'); q.fillStyle = k; q.fillRect(0, 0, W, 350);
+      k = q.createLinearGradient(0, 760, 0, H); k.addColorStop(0, 'rgba(20,17,15,0)'); k.addColorStop(0.3, 'rgba(20,17,15,.42)'); k.addColorStop(1, 'rgba(20,17,15,.6)'); q.fillStyle = k; q.fillRect(0, 760, W, H - 760);
+    });
+    g.drawImage(haze, 0, 0); return;
+  }
   if (!veil) veil = sheet(W, H, (q) => {
     let k = q.createLinearGradient(0, 0, 0, 430); k.addColorStop(0, 'rgba(20,17,15,.6)'); k.addColorStop(1, 'rgba(20,17,15,0)'); q.fillStyle = k; q.fillRect(0, 0, W, 430);
     k = q.createLinearGradient(0, 640, 0, H); k.addColorStop(0, 'rgba(20,17,15,0)'); k.addColorStop(0.75, 'rgba(20,17,15,.6)'); k.addColorStop(1, 'rgba(20,17,15,.75)'); q.fillStyle = k; q.fillRect(0, 640, W, H - 640);
@@ -341,21 +348,22 @@ export function scrim(g) {
 // ---- confetti -------------------------------------------------------------------------------
 
 export class Confetti {
-  constructor() { this.bits = []; }
+  constructor() { this.bits = []; this.clear = null; } // clear: { x, y, rx, ry }, where nothing may fall
   burst(n, colors, x = 360, y = 700, power = 1, aim = -Math.PI / 2, spread = 2.1) {
     for (let i = 0; i < n; i++) {
       const a = aim + (Math.random() - 0.5) * spread, v = (500 + Math.random() * 1100) * power;
       this.bits.push({ x: x + (Math.random() - 0.5) * (spread < 1 ? 30 : 260), y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * 6, vr: (Math.random() - 0.5) * 13, w: 9 + Math.random() * 15, h: 7 + Math.random() * 9, c: colors[i % colors.length], f: Math.random() * 6 });
     }
   }
-  /** A few more from above. */
-  rain(n, colors) { for (let i = 0; i < n; i++) this.bits.push({ x: Math.random() * W, y: -20 - Math.random() * 160, vx: 0, vy: 160 + Math.random() * 170, r: Math.random() * 6, vr: (Math.random() - 0.5) * 11, w: 9 + Math.random() * 13, h: 7 + Math.random() * 8, c: colors[i % colors.length], f: Math.random() * 6 }); }
+  /** A few more from above. edges: only down the two sides, clear of the player's face. */
+  rain(n, colors, edges = false) { for (let i = 0; i < n; i++) this.bits.push({ x: edges ? (Math.random() < 0.5 ? Math.random() * 105 : W - Math.random() * 105) : Math.random() * W, y: -20 - Math.random() * 160, vx: 0, vy: 160 + Math.random() * 170, r: Math.random() * 6, vr: (Math.random() - 0.5) * 11, w: 9 + Math.random() * 13, h: 7 + Math.random() * 8, c: colors[i % colors.length], f: Math.random() * 6 }); }
   draw(g, dt) {
     dt = Math.min(dt, 0.05);
     this.bits = this.bits.filter((b) => b.y < H + 40);
     for (const b of this.bits) {
       b.vy += 1250 * dt; b.vx *= 1 - 1.4 * dt; if (b.vy > 330) b.vy = 330;
       b.x += b.vx * dt + Math.sin(b.f + b.y * 0.012) * 1.6; b.y += b.vy * dt; b.r += b.vr * dt;
+      if (this.clear) { const c = this.clear, u = (b.y - c.y) / c.ry, half = u * u < 1 ? c.rx * Math.sqrt(1 - u * u) : 0, d = b.x - c.x; if (Math.abs(d) < half) { b.x += Math.sign(d || 1) * Math.min(half - Math.abs(d), 900 * dt); b.vx *= 0.9; } }
       g.save(); g.translate(b.x, b.y); g.rotate(b.r); g.scale(1, Math.cos(b.f + b.y * 0.03));
       g.fillStyle = b.c; g.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); g.restore();
     }

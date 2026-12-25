@@ -1,5 +1,6 @@
 // The front camera and microphone, the reasons they might not work, and a stand-in picture for testing.
 import { W, H } from './config.js';
+import { session } from './audio.js';
 
 const ua = navigator.userAgent;
 /** The app whose built-in browser we are in, if any. These usually block the camera and saving. */
@@ -7,14 +8,20 @@ export const inApp = /Instagram/i.test(ua) ? 'Instagram' : /TikTok|musical_ly|By
 
 export const camera = {
   video: null, stream: null, state: 'off', mic: false, feed: null,
+  frame: { x: 0, y: 0, k: 1 }, // how far the player has moved a laptop's picture, and how big they made it
+
+  /** Can the picture be moved? Only one that lies on its side has something left to show. */
+  get loose() { const s = this.feed ? this.feed(0) : this.video, w = s && (s.videoWidth || s.width), h = s && (s.videoHeight || s.height); return !!w && w > h * 1.2; },
+  move(dx, dy, zoom = 1) { const f = this.frame, k = Math.max(0.72, Math.min(1.6, f.k * zoom)); Object.assign(f, { k, x: Math.max(-460, Math.min(460, f.x + dx)), y: Math.max(-430, Math.min(300, f.y + dy)) }); },
 
   async start() {
-    this.stop();
+    this.stop(); session('auto');
     const demo = new URLSearchParams(location.search).get('feed');
     if (demo) { this.feed = standIn(demo); this.state = 'on'; return true; }
     const md = navigator.mediaDevices;
     if (!md || !md.getUserMedia) { this.state = inApp ? 'inapp' : isSecureContext ? 'unsupported' : 'insecure'; return false; }
-    const video = { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+    const big = innerWidth > innerHeight; // a picture that lies on its side is only used in part: ask for more of it
+    const video = { facingMode: 'user', width: { ideal: big ? 1920 : 1280 }, height: { ideal: big ? 1080 : 720 }, frameRate: { ideal: 30 } };
     const sound = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
     let stream = null, why = null;
     try { stream = await md.getUserMedia({ video, audio: sound }); }
@@ -38,6 +45,7 @@ export const camera = {
   /** Voice only, for the no-camera game. */
   async startMic() {
     try {
+      session('auto');
       const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       this.stream = s; this.mic = true; return true;
     } catch { return false; }
@@ -49,21 +57,41 @@ export const camera = {
   stop() {
     if (this.stream) for (const t of this.stream.getTracks()) t.stop();
     if (this.video) { this.video.srcObject = null; this.video.remove(); }
-    this.video = null; this.stream = null; this.mic = false; this.feed = null; this.state = 'off';
+    this.video = null; this.stream = null; this.mic = false; this.feed = null; this.state = 'off'; session('playback');
   },
 
-  /** Paint the mirrored picture so it fills the frame. */
-  paint(g, t) {
+  /** Paint the mirrored picture so it fills the frame. roomy: a picture that lies on its side is not cut down as far, so the player's face is not the whole frame. */
+  paint(g, t, roomy = false) {
     const src = this.feed ? this.feed(t) : this.video;
     const sw = src && (src.videoWidth || src.width), sh = src && (src.videoHeight || src.height);
     if (!sw || (this.video && this.video.readyState < 2)) { g.fillStyle = '#1b1815'; g.fillRect(0, 0, W, H); return; }
     const k = Math.max(W / sw, H / sh), w = sw * k, h = sh * k;
+    if (roomy && sw > sh * 1.2) { wide(g, src, sw, sh, this.frame); return; }
     g.save();
     g.translate(W, 0); g.scale(-1, 1);
     g.drawImage(src, (W - w) / 2, (H - h) / 2, w, h);
     g.restore();
   },
 };
+
+// A laptop's camera: the picture keeps more of the room. Where it ends, under the apps' own buttons, its last few lines run on softly.
+const TALL = 948, FROM = 128;
+let ends = null, slice = null, mask = null;
+function wide(g, src, sw, sh, f) {
+  if (!ends) {
+    const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    ends = [make(20, 1), make(20, 1)]; slice = make(W, H); mask = make(1, 256);
+    const m = mask.getContext('2d'), q = m.createLinearGradient(0, 0, 0, 256); q.addColorStop(0, 'transparent'); q.addColorStop(0.09, '#000'); q.addColorStop(0.86, '#000'); q.addColorStop(1, 'transparent'); m.fillStyle = q; m.fillRect(0, 0, 1, 256);
+  }
+  const tall = Math.max(TALL * f.k, (W * sh) / sw), k = tall / sh, cw = W / k, top = FROM + (TALL - tall) / 2 + f.y, end = top + tall, cx = Math.max(0, Math.min(sw - cw, (sw - cw) / 2 + f.x / k));
+  g.save(); g.imageSmoothingQuality = 'high'; g.translate(W, 0); g.scale(-1, 1);
+  ends.forEach((c, i) => { if (i ? end > H + 40 : top < -tall * 0.1) return; c.getContext('2d').drawImage(src, cx, i ? sh * 0.95 : 0, cw, sh * 0.05, 0, 0, 20, 1); const y = i ? end - tall * 0.17 : -30; g.drawImage(c, -30, y, W + 60, i ? H + 30 - y : top + tall * 0.14 + 30); });
+  g.restore();
+  const s = slice.getContext('2d');
+  s.globalCompositeOperation = 'copy'; s.save(); s.translate(W, 0); s.scale(-1, 1); s.drawImage(src, cx, 0, cw, sh, 0, top, W, tall); s.restore();
+  s.globalCompositeOperation = 'destination-in'; s.drawImage(mask, 0, top, W, tall);
+  g.drawImage(slice, 0, 0);
+}
 
 // ---- stand-in feed (?feed=dark, bright or busy) ------------------------------------------
 

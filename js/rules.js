@@ -136,7 +136,7 @@ export function verdict(v) {
 }
 
 /** The same, with more to say. Used in the villain fight. */
-const LINES = [[95, ['PERFECT', 'GODLIKE', 'INSANE', 'COOKED THEM', 'CLEAN']], [86, ['HUGE', 'NASTY', 'MONSTER', 'BIG BRAIN', 'HEAT']], [75, ['SOLID', 'NICE', 'GOOD SHOUT', 'OK OK']], [60, ['MEH', 'IT IS WHAT IT IS', 'FINE', 'MID']], [40, ['SHAKY', 'RISKY', 'HMMM', 'BOLD']], [20, ['YIKES', 'BRO...', 'NAH', 'WHY']], [0, ['OH NO', 'BRUH', 'WHY THO', 'WE LOST', 'THAT HURT']]];
+const LINES = [[95, ['PERFECT', 'GODLIKE', 'INSANE', 'COOKED THEM', 'CLEAN']], [86, ['HUGE', 'NASTY', 'MONSTER', 'ELITE', 'HEAT']], [75, ['SOLID', 'NICE', 'GOOD SHOUT', 'OK OK']], [60, ['MEH', 'IT IS WHAT IT IS', 'FINE', 'MID']], [40, ['SHAKY', 'RISKY', 'HMMM', 'BOLD']], [20, ['YIKES', 'BRO...', 'NAH', 'WHY']], [0, ['OH NO', 'BRUH', 'WHY THO', 'WE LOST', 'THAT HURT']]];
 export const shoutFor = (v, rnd = Math.random) => { const l = LINES.find(([min]) => v >= min)[1]; return l[Math.floor(rnd() * l.length)]; };
 
 const TIERS = [[95, 'UNBEATABLE'], [92, 'HEADLINER'], [89, 'MAIN EVENT'], [85, 'CONTENDER'], [80, 'TAG PARTNER'], [72, 'SIDEKICK'], [60, 'BENCHWARMER'], [0, 'THE INTERN']];

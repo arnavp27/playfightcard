@@ -34,7 +34,7 @@ export class Stage {
     this.answer = null;       // answers the question on screen, as if it had been tapped
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.token = 0;
-    this.slow = 0; this.half = false; this.skip = false; this.frames = 0;
+    this.slow = 0; this.half = false; this.frames = 0;
     this.last = 0;
     this.running = false;
     this.onframe = null;
@@ -47,7 +47,7 @@ export class Stage {
   loop(ts) {
     if (!this.running) return;
     this.raf = requestAnimationFrame(this.loop);
-    if (this.half && (this.skip = !this.skip)) return; // struggling phones draw every other frame
+    if (this.half && this.last && ts - this.last < 30) return; // struggling phones draw thirty times a second
     const dt = this.last ? Math.min(60, ts - this.last) : 16;
     this.last = ts;
     this.time += dt / 1000;
@@ -57,7 +57,8 @@ export class Stage {
     this.draw();
     const cost = performance.now() - t0;
     this.slow = this.slow * 0.96 + cost * 0.04;
-    if (!this.half && this.slow > 15 && ++this.frames > 90) this.half = true;
+    this.frames = this.half ? (this.slow < 7 ? this.frames + 1 : 0) : (this.slow > 15 ? this.frames + 1 : 0);
+    if (this.frames > (this.half ? 180 : 90)) { this.half = !this.half; this.frames = 0; } // and go back when it gets easier
     if (this.onframe) this.onframe();
   }
 

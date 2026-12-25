@@ -9,27 +9,23 @@ import { hook, ending } from './lines.js';
 import { Entrance } from './entrance.js';
 import { Victory } from './victory.js';
 import { Defeat } from './defeat.js';
-import { land, attack, WORD, TRAVEL } from './moves.js';
-import { quietly, rnd, glow, rays, put, bolt, focus } from './fx.js';
+import { tiny, show, comet, shoot, TRICK } from './moves.js';
+import { quietly, glow, rays, put, bolt, hash, flatTop } from './fx.js';
+import { SLIM, WHEEL, LINE, FOE, CORNER, place, middle, foeAt, champion, bust, drawSpot, drawWheel, drawHero, drawBacks, drawBar, drawFoe, say } from './hud.js';
+import { typeWidth } from './type.js';
 import * as art from './art.js';
 
 const { TILE, CARD } = art;
-const COL = [18, 157, 296, 435, 574];
-const ROW = [204, 391, 578, 765];
+const COLS = [18, 157, 296, 435, 574];
+const ROWS = [204, 391, 578, 765];
 const LABEL = { 'x-gene': 'X-GENE' };
 const label = (s) => LABEL[s] || s.toUpperCase();
 
-// Left column top to bottom, then the right column. The lower right stays clear for the app's own buttons.
-const VILLAIN_AT = { strength: [0, 0], speed: [0, 1], combat: [0, 2], power: [0, 3], magic: [4, 0], tech: [4, 1], intelligence: [4, 2] };
 // A frame around the player's face, open at the lower right.
 const BUILD_AT = { strength: [0, 0], speed: [1, 0], durability: [2, 0], combat: [3, 0], power: [4, 0], magic: [0, 1], 'x-gene': [4, 1], regeneration: [0, 2], intelligence: [0, 3], leadership: [1, 3], weapons: [2, 3], technology: [3, 3] };
 
-// Docked villain, health bar, scores and reel all share the middle column, 157 to 563.
-const DOCK = { x: 157, y: 742, w: 240, h: 208, over: 104 };
-const BAR = { x: 157, y: 954, w: 406, h: 58 };
-
 const mid = (s) => ({ x: s.x + TILE.w / 2, y: s.y + TILE.h / 2 });
-const makeSlots = (names, at) => names.map((n, i) => ({ id: n, label: label(n), x: COL[at[n][0]], y: ROW[at[n][1]], i, who: null, value: 0, k: 1, a: 0, rot: 0, num: null, word: null, locked: false, dim: 0, reel: null }));
+const makeSlots = (names, at) => names.map((n, i) => ({ id: n, label: label(n), x: COLS[at[n][0]], y: ROWS[at[n][1]], i, who: null, value: 0, k: 1, a: 0, rot: 0, num: null, word: null, locked: false, dim: 0, reel: null }));
 
 // ---- what to load ---------------------------------------------------------------
 
@@ -79,10 +75,10 @@ class Match {
 
   pop(color = '#fff', a = 0.75, ms = 260) { if (this.s.calm) a *= 0.3; this.flashColor = color; this.s.tween(ms, (e) => { this.flash = a * (1 - e); }).catch(() => {}); }
 
-  say(text, x, y, color, h = 34) {
+  say(text, x, y, color, h = 34, hold = 760) {
     const w = { text, x, y, color, h, k: 2.2, a: 0, rot: -0.09 };
     this.words.push(w);
-    this.s.tween(170, (e) => { w.k = lerp(2.2, 1, e); w.a = e; }, ease.in).then(() => this.s.wait(760)).then(() => this.s.tween(220, (e) => { w.a = 1 - e; w.y = y - e * 24; })).then(() => { this.words = this.words.filter((q) => q !== w); }).catch(() => {});
+    this.s.tween(170, (e) => { w.k = lerp(2.2, 1, e); w.a = e; }, ease.in).then(() => this.s.wait(hold)).then(() => this.s.tween(220, (e) => { w.a = 1 - e; w.y = y - e * 24; })).then(() => { this.words = this.words.filter((q) => q !== w); }).catch(() => {});
   }
 
   async dealIn(slots) {
@@ -153,11 +149,14 @@ class Match {
 }
 
 /** Fast, then agonisingly slow: how far along the strip we are at time p. */
-const FAILS = ['PFFT', 'NOPE', 'MISS', 'OOPS', 'WHIFF'];
 const spinCurve = (p) => 1 - Math.pow(1 - p, 3.4);
-const HURRY = 1150; // how long the deck waits for a tap in the middle of the game
+const HURRY = 600; // how long the deck waits for a tap in the middle of the game
 
 // ---- game one: beat the villain -----------------------------------------------------
+// The player's face is the show, so the middle stays empty (see js/hud.js), and only one thing happens at a time:
+// a hero is rolled, a hero shows their power, the bar moves. Big effects are rare, and when one comes it gets the time to be looked at.
+
+const seven = () => VILLAIN_SLOTS.map((n, i) => ({ id: n, stat: label(n), label: label(n), ...place(n), i, who: null, value: 0, k: 1, a: 0, rot: 0, dx: 0, dy: 0, num: null, tag: '', locked: false, dim: 0 }));
 
 export class VillainMatch extends Match {
   constructor(stage, line, opt) {
@@ -174,13 +173,17 @@ export class VillainMatch extends Match {
     const scary = v.slice(0, 8).sort((a, b) => b.threat - a.threat);
     this.hook = hook({ boss: scary[Math.floor(Math.random() * Math.min(2, scary.length))].label, villain: this.villain.label, try: this.attempt }, this.known, this.today);
     this.rolls = 0; this.rerolls = REROLLS;
-    this.slots = makeSlots(VILLAIN_SLOTS, VILLAIN_AT);
-    this.panel = { ...DOCK }; this.intro = null; this.vr = null; this.show = 0; this.name = 0; this.threat = null; this.reel = null; this.card = null; this.idle = 0;
-    this.hp = 1; this.ghost = 1; this.power = null; this.fall = null; this.vdy = 0; this.vdx = 0; this.vflash = 0; this.vk = 1; this.mad = 0; this.attacks = []; this.marks = []; this.beam = null; this.arrive = null; this.rank = null; this.odds = null; this.teams = []; this.banner = null; this.gasp = null; this.hint = null; this.itch = 0; this.party = null;
+    this.slots = seven(); this.inside = flatTop(this.villain.cut); // a head cut off by its photo may not stick out of the frame
+    this.show = 0;                                                  // the bar along the top: 0 not there, 1 there
+    this.bar = { p: 0, label: 'WIN CHANCE', hot: 0, k: 1 }; this.foe = { flash: 0, dx: 0, dy: 0, k: 1, a: 1 };
+    this.intro = null; this.head = null; this.reel = null; this.card = null; this.idle = 0; this.itch = 0; this.beam = null; this.rank = null; this.act = null; this.comets = []; this.champ = null;
+    this.odds = null; this.power = null; this.powerK = 1; this.teams = []; this.banner = null; this.gasp = null; this.jumped = -9; this.hint = null; this.strip = null; this.party = null; this.fall = null;
   }
 
   async run() {
-    await this.meetVillain();
+    this.intro = new Entrance(this);
+    await this.intro.run();
+    this.intro = null; this.tag = '';
     music.play('play', 0);
     await this.dealIn(this.slots);
     this.tally();
@@ -189,7 +192,7 @@ export class VillainMatch extends Match {
       const left = this.slots.filter((s) => !s.who).length;
       this.tag = `${8 - left} OF 7`;
       await this.askRoll(first ? 'TAP TO ROLL' : left === 1 ? 'LAST ONE' : 'ROLL AGAIN', first);
-      let who = await this.spin(first ? 2100 : left === 1 ? 2400 : 1450 - (7 - left) * 70); // it speeds up, until the last one
+      let who = await this.spin(first ? 1500 : left === 1 ? 1900 : 920 - (7 - left) * 30); // it speeds up, until the last one
       first = false;
       for (;;) {
         const pick = await this.askSlot(who);
@@ -205,104 +208,84 @@ export class VillainMatch extends Match {
         }
         this.rerolls--; haptic(14); sfx.whoosh(1);
         const old = this.card; this.rank = null; this.live = false; this.prompt(null);
-        await this.s.tween(200, (e) => { old.x = 360 + e * 420; old.rot = e * 0.7; old.a = 1 - e; }, ease.in);
+        await this.s.tween(200, (e) => { old.y = WHEEL.y - e * 260; old.rot = -e * 0.5; old.a = 1 - e; }, ease.in);
         this.card = null;
-        who = await this.spin(1650);
+        who = await this.spin(1100);
       }
-      await this.s.wait(240);
     }
     this.tag = '';
     return this.finale();
   }
 
-  async meetVillain() {
-    this.intro = new Entrance(this);
-    await this.intro.run();
-    this.intro = null;
-  }
-
-  /** The hero's own move goes off where they land. */
+  /** A hero lands in a spot and shows what they can do. Nothing else happens until they are done. */
   async slam(slot, from) {
-    const m = mid(slot), who = slot.who;
-    if (!this.s.calm) quietly(this.s.wait(190).then(() => { const k = { who, x: m.x, y: m.y, p: 0 }; this.marks.push(k); sfx.move(who.sig, who.id, 0.42); return this.s.tween(560, (e) => { k.p = e; }, ease.linear).then(() => { this.marks = this.marks.filter((q) => q !== k); }); }));
-    await super.slam(slot, from);
+    const { s } = this, m = middle(slot), who = slot.who, v = slot.value, q = v / 100, f = slot.fly = { ...from };
+    await s.tween(300, (e) => { f.x = lerp(from.x, m.x, 1 - (1 - e) * (1 - e)); f.y = lerp(from.y, m.y, e * e); f.k = lerp(from.k, SLIM.w / WHEEL.card, e); }, ease.inOut); // along the top first, then down the side
+    slot.fly = null; slot.locked = true;
+    sfx.slam(0.5); haptic(q > 0.84 ? [18, 40, 18] : 22); s.bump(4);
+    const said = shoutFor(v), tell = () => this.stamp(said, slot, q > 0.84 ? YELLOW : q < 0.42 ? '#FF6A55' : BONE, 390);
+    if (s.calm) { tell(); await s.wait(780); return; }
+    const act = this.act = { slot, who, p: 0 }, trick = TRICK[who.sig], pose = (k, dx = 0, dy = 0) => { slot.k = k; slot.dx = dx - slot.side * (Math.max(1, k) - 1) * 34; slot.dy = dy; }; // a big card moves in from the edge a little
+    sfx.move(who.sig, who.id, 0.75);
+    if (!trick) quietly(s.tween(170, (e) => { pose(lerp(1, 1.4, e)); }, ease.back).then(() => s.wait(600)).then(() => s.tween(220, (e) => { pose(lerp(1.4, 1, e)); }, ease.inOut)));
+    quietly(s.wait(640).then(tell));
+    await s.tween(1000, (e) => { act.p = e; if (trick) pose(...trick(e, slot)); }, ease.linear);
+    this.act = null; for (const z of this.slots) z.dx = z.dy = z.rot = 0; slot.k = 1;
+    await s.wait(330); // the word has the floor until it is gone
   }
 
-  comment(v) { return shoutFor(v); }
+  /** One word across a card. It never gets wide enough to reach the player's face. */
+  stamp(text, slot, color, hold) { const m = middle(slot), h = Math.min(42, 42 * (196 / typeWidth(text, 42, { u: 54, track: 2 }))), half = typeWidth(text, h, { u: 54, track: 2 }) / 2 + 12; this.say(text, clamp(m.x, half, W - half), m.y - h / 2 + 4, color, h, hold); }
 
   // ---- what the viewers follow: the odds, the player's face, and who belongs together ----
 
   get placed() { return this.slots.filter((q) => q.who); }
 
-  /** Everything that happens because of the hero who just landed. */
+  /** Everything that happens because of the hero who just landed, one thing after the other. */
   async after(slot) {
-    const { s } = this, v = slot.value;
-    if (!s.calm && (v >= 95 || v < 20)) await this.react(v);
-    for (const team of teamUps(this.placed.map((q) => q.who))) if (!this.teams.includes(team)) { this.teams.push(team); await this.teamUp(team, false); }
+    const { s } = this, v = slot.value, n = this.placed.length;
+    if (!s.calm && (v >= 96 || v < 16) && n - this.jumped > 2) { this.jumped = n; await this.react(v); } // two or three times in a fight, or it stops being special
+    for (const team of teamUps(this.placed.map((q) => q.who))) if (!this.teams.includes(team)) { this.teams.push(team); await this.teamUp(team); }
     this.tally();
   }
 
   /** The chance of winning from here, worked out by playing the rest a few hundred times. */
   tally() {
     const { s } = this, open = this.slots.filter((q) => !q.who).map((q) => q.id), picks = this.placed.map((q) => ({ who: q.who, value: q.value }));
-    if (!open.length) { this.odds = null; return; } // the last word belongs to the final bell
+    if (!open.length) return; // the last word belongs to the final bell
     const n = chance({ heroes: this.everyone, picks, open, rerolls: this.rerolls, threat: this.villain.threat }), was = this.odds;
-    const from = was ? was.n : 0, by = was ? n - was.n : 0, o = this.odds = { n, shown: from, by, k: was ? 1 : 0, flash: 0 };
-    if (was && Math.abs(by) >= 4) { sfx.odds(by > 0); if (Math.abs(by) >= 12) { s.bump(9); haptic(24); } }
-    quietly(s.tween(was ? 520 : 420, (e) => { o.shown = Math.round(lerp(from, n, clamp(e))); o.k = was ? 1 + Math.sin(clamp(e) * Math.PI) * 0.22 : e; o.flash = 1 - clamp(e); }, was ? ease.out : ease.back));
+    const from = was ? was.n : 0, by = was ? n - was.n : 0, o = this.odds = { n, shown: from, by, k: 1, flash: 0 };
+    if (was && Math.abs(by) >= 4) { sfx.odds(by > 0); if (Math.abs(by) >= 12) haptic(24); }
+    quietly(s.tween(was ? 520 : 460, (e) => { o.shown = Math.round(lerp(from, n, clamp(e))); this.bar.p = lerp(from, n, e) / 100; o.k = was ? 1 + Math.sin(clamp(e) * Math.PI) * 0.3 : 1; o.flash = 1 - clamp(e); this.bar.hot = was ? 1 - clamp(e) : 0; }, was ? ease.out : ease.back));
   }
 
-  /** The camera jumps in on the player when something wonderful or terrible happens. */
+  /** The camera moves in on the player when something wonderful or terrible happens. Their face gets bigger and nothing gets in front of it. */
   async react(v) {
     const { s } = this, good = v >= 95, gasp = this.gasp = { a: 0 };
     if (good) { sfx.ooh(); haptic([20, 30, 50]); } else { sfx.scratch(); music.hold(true); haptic([60, 40, 60]); }
-    s.lens = (g, t, paint) => { // on the camera picture only, so the game itself stays readable
-      paint(g, t); if (!gasp.a) return;
-      if (good) { g.globalAlpha = gasp.a * 0.9; g.drawImage(art.flood(YELLOW), -40, -40, W + 80, H + 80); focus(g, t, gasp.a * 0.7, { cy: 560, rx: 300, ry: 420, dark: YELLOW }); }
-      else { g.globalCompositeOperation = 'saturation'; g.globalAlpha = gasp.a; g.fillStyle = '#808080'; g.fillRect(-90, -90, W + 180, H + 180); g.globalCompositeOperation = 'source-over'; g.globalAlpha = gasp.a * 0.85; g.drawImage(art.flood(INK), -40, -40, W + 80, H + 80); }
-      g.globalAlpha = 1;
-    };
-    await s.tween(110, (e) => { s.push = 0.26 * e; gasp.a = e; }, ease.out);
-    await s.tween(good ? 480 : 640, (e) => { s.push = 0.26 + 0.05 * e; }, ease.linear);
+    if (!good) s.lens = (g, t, paint) => { paint(g, t); if (gasp.a) { g.globalCompositeOperation = 'saturation'; g.globalAlpha = gasp.a; g.fillStyle = '#808080'; g.fillRect(-90, -90, W + 180, H + 180); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; } };
+    await s.tween(good ? 240 : 120, (e) => { s.push = 0.2 * e; gasp.a = e; }, ease.out);
+    await s.tween(good ? 700 : 750, (e) => { s.push = 0.2 + 0.08 * e; }, ease.linear);
     music.hold(false);
-    await s.tween(190, (e) => { s.push = 0.31 * (1 - e); gasp.a = 1 - e; });
+    await s.tween(360, (e) => { s.push = 0.28 * (1 - e); gasp.a = 1 - e; }, ease.inOut);
     s.push = 0; s.lens = null; this.gasp = null;
   }
 
-  /** The team lights up, and so does the scoreboard. */
-  async teamUp(team, final) {
-    const { s } = this, who = this.placed.filter((q) => team.ids.includes(q.who.id)), b = this.banner = { team, k: 0, a: 1, who, final };
+  /** The team lights up, and the line of words says so. */
+  async teamUp(team, final = false) {
+    const { s } = this, who = this.placed.filter((q) => team.ids.includes(q.who.id)), b = this.banner = { team, k: 0, who };
     sfx.team(); haptic([30, 30, 70]);
-    for (const q of who) quietly(s.tween(420, (e) => { q.k = 1 + Math.sin(e * Math.PI) * 0.16; }));
-    await s.tween(200, (e) => { b.k = e; }, ease.back); s.bump(14);
-    await s.wait(final ? 420 : 760);
-    await s.tween(170, (e) => { b.a = 1 - e; }); this.banner = null;
+    for (const q of who) quietly(s.tween(420, (e) => { q.dy = -Math.sin(e * Math.PI) * 18; }, ease.linear));
+    await s.tween(200, (e) => { b.k = e; }, ease.back);
+    await s.wait(final ? 640 : 900);
+    await s.tween(150, (e) => { b.k = 1 - e; }, ease.in); if (this.banner === b) this.banner = null;
   }
 
-  /** Friends go in together at the final bell, for the last few points. */
-  async friends() {
-    const { s } = this, to = { x: this.panel.x + this.panel.w / 2, y: this.panel.y + 60 }, ms = 760, fly = ms * TRAVEL;
-    for (const team of this.teams) {
-      const who = this.placed.filter((q) => team.ids.includes(q.who.id)), before = this.power, hp0 = this.hp;
-      const shown = this.teamUp(team, true); quietly(shown);
-      await s.wait(260); await s.wait(music.beat(fly) - fly);
-      for (const q of who) {
-        sfx.move(q.who.sig, q.who.id, 0.5); if (s.calm) continue;
-        const hit = { who: q.who, from: mid(q), to: { x: to.x + rnd(-40, 40), y: to.y + rnd(-30, 40) }, p: 0, weak: false, r: 130, text: q === who[0] ? `${team.name}!` : '', big: 1.35 };
-        this.attacks.push(hit); quietly(s.tween(ms, (e) => { hit.p = e; }, ease.linear).then(() => { this.attacks = this.attacks.filter((z) => z !== hit); }));
-      }
-      await s.wait(fly);
-      const after = Math.min(99, before + TEAM_BONUS), hp1 = clamp(1 - after / this.villain.threat);
-      sfx.punch(1, 99); haptic(40); s.bump(26); this.hp = hp1; this.pop(team.color, 0.4, 260);
-      await s.tween(420, (e) => { this.power = Math.round(lerp(before, after, clamp(e * 2))); this.powerK = 1 + (1 - e) * 0.4; this.vflash = 1 - clamp(e * 2.4); this.vdy = (1 - e) * 16; this.ghost = lerp(hp0, hp1, clamp(e * 1.4 - 0.4)); });
-      this.power = after; this.ghost = hp1;
-      await shown;
-    }
-  }
+  // ---- rolling ----
 
   async askRoll(text, first) {
     this.idle = 1; this.live = false;
-    this.prompt(text, 360, 264, first ? 68 : 58, { id: 'roll' });
+    this.prompt(text, WHEEL.x, WHEEL.y - 28, first ? 60 : 54, { id: 'roll', max: 340 });
     // The deck gets impatient and deals by itself, so the video keeps moving. The first and the last roll wait for the player.
     if (!first && text !== 'LAST ONE' && !this.s.calm) { const roll = this.rolls; quietly(this.s.tween(HURRY, (e) => { this.itch = this.rolls === roll && this.idle ? e : 0; }, ease.in).then(() => { this.itch = 0; if (this.idle && this.rolls === roll && this.s.answer) this.s.answer('roll'); })); }
     await this.s.choose([{ id: 'roll', x: 0, y: 0, w: W, h: H, label: text === 'LAST ONE' ? 'Roll the last hero' : 'Roll a hero' }]);
@@ -314,239 +297,217 @@ export class VillainMatch extends Match {
   async spin(ms) {
     const s = this.s, who = this.next(), placed = new Set(this.slots.filter((q) => q.who).map((q) => q.who.id));
     const others = shuffle((this.pool || this.deck).filter((c) => c !== who && !placed.has(c.id))), stars = others.slice().sort((a, b) => b.stats.power - a.stats.power).slice(0, 6);
-    const n = s.calm ? 4 : ms > 2200 ? 25 : 20, items = Array.from({ length: n + 3 }, (_, i) => others[i % others.length]);
+    const n = s.calm ? 4 : ms > 1500 ? 20 : 15, items = Array.from({ length: n + 3 }, (_, i) => others[i % others.length]);
     items[n] = who; items[n + 1] = stars[Math.floor(Math.random() * stars.length)] || others[0]; // the one that got away
     const over = s.calm ? 0 : (Math.random() < 0.6 ? 1 : -1) * (0.12 + Math.random() * 0.34);
-    this.reel = { items, pos: 0, a: 1, v: 0 };
+    const r = this.reel = { items, pos: 0, a: 1, v: 0 };
     let tick = 0, prev = 0;
     await s.tween(s.calm ? 700 : ms, (e, p) => {
-      const pos = (n + over) * spinCurve(p);
-      this.reel.v = pos - prev; prev = pos; this.reel.pos = pos;
+      const pos = (n + over) * spinCurve(p); r.v = pos - prev; prev = pos; r.pos = pos;
       const k = Math.floor(pos + 0.5); if (k !== tick) { tick = k; sfx.tick(p); if (p > 0.55) haptic(5); }
     }, ease.linear);
-    if (!s.calm) await s.wait(110);
-    const at = this.reel.pos;
-    await s.tween(130, (e) => { this.reel.pos = lerp(at, n, e); this.reel.v = 0; }, ease.out);
-    const tier = rarity(who), [, name, color] = RARITY[tier], r = this.reel;
-    if (!s.calm) { // a column of light says how good it is before the card does
-      this.beam = { color, tier, p: 0 }; sfx.rarity(tier); haptic(tier ? 14 : [20, 30, 40]);
-      quietly(s.tween(tier ? 520 : 900, (e) => { this.beam.p = e; }, ease.linear).then(() => { this.beam = null; }));
-      quietly(s.tween(180, (e) => { r.a = 1 - e * 0.75; }));
-      await s.wait(tier === 0 ? 430 : 210);
-      if (tier === 0) { quietly(s.tween(70, (e) => { s.push = 0.09 * e; }).then(() => s.tween(360, (e) => { s.push = 0.09 * (1 - e); }))); }
+    if (!s.calm) await s.wait(90);
+    const at = r.pos;
+    await s.tween(110, (e) => { r.pos = lerp(at, n, e); r.v = 0; }, ease.out);
+    const tier = rarity(who), [, name, color] = RARITY[tier];
+    if (!s.calm) quietly(s.tween(160, (e) => { r.a = 1 - e * 0.75; }));
+    if (!s.calm && tier === 0) { // only for a legend: light bursts out before the card appears
+      this.beam = { color, p: 0 }; sfx.rarity(0); haptic([20, 30, 40]);
+      quietly(s.tween(1000, (e) => { if (this.beam) this.beam.p = e; }, ease.linear).then(() => { this.beam = null; }));
+      await s.wait(420);
     }
-    sfx.land(); haptic(20); s.bump(tier ? 6 : 18);
-    this.card = { who, tier, x: 360, y: 290, k: 0.5, rot: 0, a: 1 };
+    sfx.land(); haptic(20);
+    this.card = { who, tier, x: WHEEL.x, y: WHEEL.y, k: 0.5, rot: 0, a: 1 };
     this.rank = { name, color, k: 0 }; quietly(s.wait(170).then(() => s.tween(220, (e) => { if (this.rank) this.rank.k = e; }, ease.back)));
-    this.ring(360, 290, art.mix(color, BONE, 0.3), 230);
-    if (!s.calm) { this.arrive = { who, p: 0 }; quietly(s.tween(760, (e) => { if (this.arrive) this.arrive.p = e; }, ease.linear).then(() => { this.arrive = null; })); }
-    sfx.move(who.sig, who.id, 0.8); quietly(s.wait(330).then(() => sfx.motif(who.id)));
-    await s.tween(280, (e, p) => { this.card.k = lerp(0.52, 0.94, e); r.a = Math.min(r.a, 1 - clamp(p * 2.2)); }, ease.back);
+    quietly(s.wait(200).then(() => sfx.motif(who.id, 0.8)));
+    await s.tween(280, (e, p) => { this.card.k = lerp(0.5, 1, e); r.a = Math.min(r.a, 1 - clamp(p * 2.2)); }, ease.back);
     this.reel = null;
     return who;
   }
 
   async askSlot(who) {
-    this.live = true;
-    const here = this.placed.map((q) => q.who), team = teamUps([...here, who]).find((t) => t.ids.includes(who.id) && !this.teams.includes(t));
-    this.hint = team ? { team, who: this.placed.filter((q) => team.ids.includes(q.who.id)) } : null;
+    const here = this.placed.map((q) => q.who), fresh = teamUps([...here, who]).filter((t) => t.ids.includes(who.id) && !this.teams.includes(t));
     const can = this.rerolls > 0;
-    this.prompt('TAP A STAT', can ? 278 : 360, 398, 46, { max: 250, small: true });
-    const open = this.slots.filter((s) => !s.who).map((s) => ({ id: s.id, x: s.x - 8, y: s.y - 8, w: TILE.w + 16, h: TILE.h + TILE.label + 16, label: `Put ${who.name} in ${s.id}` }));
-    if (can) open.push({ id: 'reroll', x: 396, y: 384, w: 172, h: 100, label: `Reroll, ${this.rerolls} left` });
+    if (!this.s.calm) await this.s.wait(260); // a finger still tapping for the roll must not place anybody
+    this.live = true; this.hint = fresh.length ? { team: fresh[0], n: fresh.length, who: this.placed.filter((q) => fresh.some((t) => t.ids.includes(q.who.id))) } : null;
+    this.prompt('TAP A STAT', can ? 267 : LINE.cx, LINE.y, 46, { max: can ? 188 : 300, small: true });
+    const open = this.slots.filter((s) => !s.who).map((s) => ({ id: s.id, x: s.side < 0 ? 0 : W - 132, y: s.y - 13, w: 132, h: SLIM.h + SLIM.label + 24, label: `Put ${who.name} in ${s.id}` }));
+    if (can) open.push({ id: 'reroll', x: 367, y: LINE.y - 14, w: 188, h: 74, label: `Reroll, ${this.rerolls} left` });
     const pick = await this.s.choose(open);
     this.hint = null;
     return pick;
   }
 
-  async finale() {
-    const s = this.s;
-    this.head = { text: 'FINAL BELL', k: 2, a: 0 };
-    music.stop(); sfx.bell(2, 0.26); haptic(30);
-    await s.tween(220, (e) => { this.head.k = lerp(2, 1, e); this.head.a = e; this.dim = e * 0.26; }, ease.in);
-    s.bump(8);
-    await s.wait(620);
-    await s.tween(150, (e) => { this.head.a = 1 - e; }); this.head = null;
-    // Weakest first, strongest last: the last punch decides it.
-    const order = this.slots.slice().sort((a, b) => a.value - b.value);
-    let sum = 0; this.power = 0; this.powerAt = 0; sfx.land(); music.play('bell');
-    s.tween(240, (e) => { this.powerK = lerp(1.7, 1, e); }, ease.back).catch(() => {});
-    await s.wait(260);
-    for (let i = 0; i < order.length; i++) {
-      const slot = order[i], last = i === order.length - 1, weak = slot.value < 40, ms = weak ? 640 : 720;
-      if (last) { sfx.heart(); s.tween(900, (e) => { this.zoom = e; }).catch(() => {}); await s.wait(430); sfx.heart(); await s.wait(520); this.zoom = 0; }
-      const fly = ms * TRAVEL; await s.wait(music.beat(fly) - fly); // every hit lands on the beat
-      slot.num = slot.value; slot.numk = 1.6;
-      s.tween(200, (e) => { slot.numk = lerp(1.7, 1, e); slot.k = lerp(1.16, 1, e); }, ease.back).catch(() => {});
-      const to = { x: this.panel.x + this.panel.w / 2, y: this.panel.y + 60 };
-      const hit = { who: slot.who, from: mid(slot), to, p: 0, weak, r: 90 + slot.value * 0.8, text: weak ? FAILS[i % FAILS.length] : WORD[slot.who.sig] };
-      if (!s.calm) { this.attacks.push(hit); quietly(s.tween(ms, (e) => { hit.p = e; }, ease.linear).then(() => { this.attacks = this.attacks.filter((q) => q !== hit); })); }
-      if (weak) sfx.fizzle(); else sfx.move(slot.who.sig, slot.who.id, last ? 1 : 0.8);
-      await s.wait(ms * TRAVEL);
-      const before = this.power, hp0 = this.hp;
-      sum += slot.value;
-      const after = last ? average(order.map((q) => q.value)) : Math.round(sum / 7);
-      const hp1 = clamp(1 - after / this.villain.threat);
-      if (!weak) { sfx.punch(i / 6, slot.value); this.vflash = 1; this.ring(to.x, to.y, slot.value >= 85 ? YELLOW : BONE, 130); } haptic(last ? 45 : 16); s.bump(weak ? 3 : last ? 24 : 6 + slot.value / 9);
-      this.hp = hp1;
-      const hold = last ? 520 : i < 2 ? 330 : 190;
-      await s.tween(hold, (e) => { this.power = Math.round(lerp(before, after, clamp(e * 1.6))); this.powerK = 1 + (1 - e) * 0.22; this.vflash = weak ? 0 : 1 - clamp(e * 2.4); this.vdy = weak ? 0 : (1 - e) * 14; this.ghost = lerp(hp0, hp1, clamp(e * 1.4 - 0.4)); });
-      this.power = after; this.ghost = hp1;
+  // ---- the final bell: the bar empties, and seven heroes have to push it all the way across ----
+
+  /** What somebody has runs down the side of the picture to the villain. */
+  send(slots, color, ms, weak = false) {
+    for (const [i, q] of slots.entries()) { const c = { from: middle(q), color: color || q.who.glow, p: 0, weak, i }; this.comets.push(c); quietly(this.s.tween(ms, (e) => { c.p = e; }, ease.linear).then(() => { this.comets = this.comets.filter((z) => z !== c); })); }
+  }
+
+  /** The number climbs and the bar with it. */
+  async fill(to, ms, e = ease.out) {
+    const { s, bar } = this, from = this.power, p0 = bar.p, p1 = clamp(to / this.villain.threat);
+    await s.tween(ms, (k) => { this.power = Math.round(lerp(from, to, clamp(k))); this.powerK = 1 + Math.sin(clamp(k) * Math.PI) * 0.08; bar.p = lerp(p0, p1, k); bar.hot = 1 - k; }, e);
+    this.power = to; this.powerK = 1; bar.p = p1; bar.hot = 0;
+  }
+
+  /** Closer to the player's face. */
+  lean(to, ms) { const { s } = this, a = s.push; if (!s.calm) quietly(s.tween(ms, (e) => { s.push = lerp(a, to, e); }, ease.inOut)); }
+
+  /** The best hero of the seven steps out into their own corner and does their thing at full size, low along the bottom. Then everybody watches the bar. */
+  async lastHit(slot, to) {
+    const { s, foe } = this, who = slot.who, c = this.champ = { who, side: slot.side, up: 0, q: 0, hit: 0 }, line = this.strip = { text: `${who.label}: ${slot.value} IN ${slot.label}`, bg: YELLOW, fg: INK, k: 0 };
+    const sure = this.power >= this.villain.threat; // six of them were enough: then this is the finishing blow, not a question
+    sfx.heart(); this.lean(0.1, 900); champion(who); bust(who);
+    await s.wait(300);
+    slot.away = true; sfx.cutin(); haptic([14, 30, 14]);
+    quietly(s.tween(240, (e) => { line.k = e; }, ease.back));
+    await s.tween(s.calm ? 200 : 460, (e) => { c.up = e; }, ease.back);
+    await s.wait(430); if (!sure) { sfx.heart(); await s.wait(430); }
+    music.stop(); sfx.move(who.sig, who.id, 1); haptic(30);
+    if (!s.calm) {
+      await s.tween(560, (e) => { c.q = e; }, ease.linear); c.q = 0;
+      quietly(s.tween(1250, (e) => { c.hit = e; }, ease.linear).then(() => { c.hit = 0; }));
+      quietly(s.tween(700, (e) => { foe.flash = 1 - clamp(e * 2); foe.dx = Math.sin(e * 30) * 12 * (1 - e); foe.dy = (1 - e) * 12; })); s.bump(14);
     }
-    await this.friends();
-    // The two numbers meet, face to face, and everyone holds their breath.
-    music.stop(); sfx.riser(0.7);
-    await s.tween(460, (e) => { this.powerAt = e; }, ease.inOut);
-    sfx.slam(0.6); haptic(24); s.bump(9);
-    await s.wait(380);
-    const power = powerOf(order), win = beats(power, this.villain.threat);
-    const best = order[order.length - 1], worst = order[0];
+    sfx.punch(1, 99); haptic(45); slot.num = slot.value;
+    if (sure) await this.fill(to, 450); else { sfx.riser(1.1); this.lean(0.2, 1300); await this.fill(to, 1350, ease.inOut); } // is it going to be enough?
+    quietly(s.tween(200, (e) => { line.k = 1 - e; }, ease.in).then(() => { if (this.strip === line) this.strip = null; }));
+  }
+
+  async finale() {
+    const { s, bar } = this, p0 = bar.p, head = this.head = { text: 'FINAL BELL', k: 1.5, a: 0 };
+    this.odds = null; this.power = 0; bar.label = 'YOUR POWER';
+    music.stop(); sfx.bell(2, 0.26); haptic(30);
+    quietly(s.tween(700, (e) => { bar.p = p0 * (1 - e); }, ease.inOut));
+    await s.tween(240, (e) => { head.k = lerp(1.5, 1, e); head.a = e; });
+    await s.wait(620);
+    await s.tween(180, (e) => { head.a = 1 - e; }); this.head = null;
+    const order = this.slots.slice().sort((a, b) => a.value - b.value), best = order[6], worst = order[0], power = powerOf(order), win = beats(power, this.villain.threat);
+    let sum = 0, extra = 0; music.play('bell');
+    // Six of them add up, one on every beat.
+    for (const [i, slot] of order.slice(0, 6).entries()) {
+      await s.wait(music.beat(i ? 0 : 200)); sum += slot.value; slot.num = slot.value;
+      quietly(s.tween(260, (e) => { slot.numk = lerp(1.6, 1, e); slot.dy = -Math.sin(clamp(e) * Math.PI) * 16; }, ease.back));
+      sfx.punch(i / 6, slot.value * 0.6); haptic(12); bust(slot.who); // ready for the ending, one at a time if (!s.calm) this.send([slot], null, 520, slot.value < 40);
+      await this.fill(Math.round(sum / 7), 260);
+    }
+    for (const team of this.teams) { // friends go in together, for a few points more
+      const who = this.placed.filter((q) => team.ids.includes(q.who.id)); quietly(this.teamUp(team, true)); extra += TEAM_BONUS;
+      await s.wait(420); if (!s.calm) this.send(who, team.color, 620); await s.wait(300);
+      await this.fill(Math.min(power, Math.round(sum / 7) + extra), 420);
+    }
+    if (this.teams.length) await s.wait(260);
+    await this.lastHit(best, power);
+    if (!win) await s.wait(620); // it stopped. Nobody says anything.
     const could = bestLineUp(order.map((q) => q.who)), facts = { villain: this.villain.label, mvp: best.who.label, worst: worst.who.label, power, threat: this.villain.threat, best: could.power, n: new Set([...Object.keys(this.record.beaten), this.villain.id]).size, all: this.total, try: this.attempt };
     if (this.today) facts.best = this.today.best;
     const kind = this.today ? (win ? 'dailywin' : 'dailylose') : win ? (power - this.villain.threat < 2 ? 'close' : 'win') : could.power >= this.villain.threat ? 'lose' : 'hopeless', ask = ending(kind, facts);
     const result = { mode: 'villain', win, power, threat: this.villain.threat, name: this.villain.label, id: this.villain.id, day: this.today ? this.today.day : '', kind, facts: { ...facts, villain: this.villain.name, mvp: best.who.name, worst: worst.who.name } };
+    this.early = result; // whoever stops filming before the ending is over still gets it
     // The closest finishes get their own line.
     const gap = power - this.villain.threat, close = gap === 0 ? 'BY A HAIR.' : gap === -1 ? 'ONE. POINT.' : '';
     if (win) {
-      this.hp = 0; this.ghost = 0;
       const { beaten, streak, high, fights } = this.record;
       const news = this.today ? (power >= this.today.best ? 'PERFECT SCORE' : `BEST POSSIBLE: ${this.today.best}`) : this.attempt > 2 && !beaten[this.villain.id] ? `IT ONLY TOOK ${this.attempt} TRIES` : power === could.power ? 'PERFECT LINE-UP' : this.revenge ? 'REVENGE' : fights > 3 && power > high ? `NEW BEST: ${power}` : streak > 1 ? `${streak + 1} WINS IN A ROW` : beaten[this.villain.id] ? 'BEATEN AGAIN' : `VILLAIN ${facts.n} OF ${facts.all} DOWN`;
       this.party = new Victory(this, { best, power, text: close || this.villain.win, news, ask });
       await this.party.run();
       return result;
     }
-    this.fall = new Defeat(this, { worst, power, text: close || this.villain.lose, could, ask });
+    this.fall = new Defeat(this, { best, worst, power, text: close || this.villain.lose, could, ask });
     await this.fall.run();
     return result;
   }
 
+  // ---- drawing ----
+
   draw(g, t) {
-    const s = this.s, p = this.party, fall = this.fall;
-    if (this.dim) { g.fillStyle = `rgba(20,17,15,${this.dim})`; g.fillRect(-30, -30, W + 60, H + 60); }
-    if (this.intro) this.intro.behind(g, t);
-    if (p) p.behind(g, t);
-    if (fall) fall.behind(g, t);
-    for (const q of this.painted) if (q.a > 0) this.drawTile(g, q, t);
-    if (!fall && (!p || !p.gone)) this.drawVillain(g, t);
-    // the reel window
-    if (this.idle) this.drawDeck(g, t);
-    if (this.reel) this.drawReel(g);
-    if (this.beam) this.drawBeam(g);
-    if (this.card && this.card.tier === 0 && !s.calm) { g.save(); g.globalAlpha = 0.75 * this.card.a; g.translate(this.card.x, 286); g.rotate(t * 0.5); put(g, rays('#FFD65A'), 0, 0, 290); g.restore(); }
-    if (this.card) { const c = this.card; g.save(); g.globalAlpha = c.a; g.translate(c.x, c.y); g.rotate(c.rot + (s.calm ? 0 : Math.sin(t * 2.4) * 0.008)); g.scale(c.k, c.k); g.fillStyle = 'rgba(20,17,15,.4)'; g.fillRect(-CARD.w / 2 + 5, -CARD.h / 2 + 8, CARD.w, CARD.h); g.drawImage(art.cardSprite(c.who), -CARD.w / 2, -CARD.top - CARD.h / 2); g.restore(); }
+    const { s, party: p, fall, intro } = this, dt = clamp(t - this.last, 0, 0.05), end = p || fall; this.last = t;
+    if (intro) intro.behind(g, t);
+    if (end) end.behind(g, t);
+    // down both sides. Whoever is showing their power is drawn last, with it behind them.
+    const act = this.act && this.act.slot, mind = act && this.act.who.sig === 'psychic' ? this.act.p : 0;
+    for (const q of [...this.slots.filter((z) => z !== act).sort((x, y) => y.y - x.y), ...(act ? [act] : [])]) if (q.a > 0) {
+      if (mind && q !== act) { const far = Math.hypot(q.y - act.y, (q.x - act.x) * 0.4), w = Math.sin(clamp(mind * 1.5 - far / 900) * Math.PI) * clamp((1 - mind) * 3); q.dy = -24 * w * Math.exp(-far / 420); q.rot = 0.14 * w * Math.exp(-far / 420) * (q.i % 2 ? 1 : -1); } // a mind reaches out, and every card feels it
+      if (q === act) show(g, this.act.who, this.act.p, t, q.x + SLIM.w / 2 + q.dx, q.y + SLIM.h / 2, 128);
+      drawSpot(g, q, t, { live: this.live && !q.who, pressed: s.press === q.id, stars: q.who ? this.teams.filter((z) => z.ids.includes(q.who.id)).map((z) => z.color) : [] });
+    }
     if (this.hint) this.drawHint(g, t);
-    if (this.odds) this.drawOdds(g, t);
-    if (this.arrive) land(g, this.arrive.who, this.arrive.p, t, 360, 296, 190);
-    if (this.rank && this.rank.k) art.line(g, this.rank.name, 262, 178, 38, { bg: this.rank.color, fg: INK, k: this.rank.k, max: 210 });
-    for (const k of this.marks) land(g, k.who, k.p, t, k.x, k.y, 96);
-    if (this.live && this.rerolls > 0) this.drawReroll(g);
-    for (const q of this.attacks) attack(g, q, t);
     if (this.banner) this.drawBanner(g, t);
-    if (this.head) {
-      const q = this.head, y = q.y || 250, h = q.h || 66, a = q.a * (this.docked || q.now ? 1 : this.show);
-      art.shout(g, q.text, 360, y, h, { w: q.w || 390, k: q.k, a, fill: q.fill || BONE });
-      if (q.sub) art.line(g, q.sub, 360, y + h + 13, 40, { bg: INK, fg: BONE, k: a, max: 480 });
-    }
-    if (this.intro) this.intro.front(g, t);
-    if (p) p.front(g, t);
-    if (fall) fall.front(g, t);
-    this.drawCommon(g, t);
+    // at the top
+    if (this.idle) drawBacks(g, t, this.itch, s.calm);
+    if (this.reel) drawWheel(g, this.reel);
+    if (this.beam) this.drawBeam(g, t);
+    if (this.card && this.card.tier === 0 && !s.calm) { g.save(); g.globalAlpha = 0.5 * this.card.a; g.translate(this.card.x, this.card.y); g.rotate(t * 0.5); put(g, rays('#FFD65A'), 0, 0, 170); g.restore(); }
+    if (this.card) drawHero(g, this.card, t, s.calm);
+    for (const q of this.slots) if (q.fly) drawHero(g, { who: q.who, rot: 0, a: 1, ...q.fly }, t, true);
+    if (this.rank && this.rank.k > 0.01) this.beside(g, this.rank.name, -1, this.rank.color, INK, this.rank.k);
+    if (this.live && this.rerolls > 0) this.drawReroll(g);
+    // at the bottom
+    if (end) end.drawTeam(g, t);
+    if (this.show) this.drawVillain(g, t);
+    for (const c of this.comets) comet(g, c, t, foeAt.x, foeAt.y);
+    if (this.champ) this.drawChamp(g, t);
+    if (this.strip && !this.banner) say(g, this.strip.text, this.strip);
+    if (this.head) { const q = this.head, h = q.h || 70, y = q.y || 768; art.shout(g, q.text, 360, y, h, { w: q.w || 440, k: q.k, a: q.a, fill: q.fill || BONE }); if (q.sub) art.line(g, q.sub, 360, y + h + 13, 40, { k: Math.max(0.01, q.a), max: 480 }); }
+    for (const w of this.words) art.shout(g, w.text, w.x, w.y, w.h, { fill: w.color, k: w.k, a: w.a, rot: w.rot, u: 54 });
+    if (this.note) art.prompt(g, this.note.text, this.note.cx, this.note.y, this.note.h, t, { pressed: this.note.id && s.press === this.note.id, calm: s.calm, max: this.note.max, small: this.note.small });
+    if (intro) intro.front(g, t);
+    if (end) end.front(g, t);
+    this.fx.draw(g, dt);
+    if (!intro || !intro.boss) art.masthead(g, APP.title, this.handle);
+    if (this.tag) art.strip(g, this.tag, 602, 159, 106, 31, { bg: INK, fg: BONE, cap: 0.55, max: 54 });
   }
 
+  /** The villain, their threat, and how the player is doing. */
   drawVillain(g, t) {
-    if (!this.show) return;
-    const v = this.villain, r = this.panel, calm = this.s.calm;
-    g.save(); g.globalAlpha = this.show;
-    if (this.vr) {
-      const { items, pos } = this.vr, n = Math.floor(pos), f = pos - n, step = r.h + r.over + 20;
-      g.beginPath(); g.rect(r.x, r.y - r.over, r.w, r.h + r.over + 70); g.clip();
-      for (const i of [n - 1, n, n + 1]) { const c = items[i]; if (!c) continue; const q = { ...r, y: r.y + (i - n - f) * step * -1 }; art.villainPanel(g, c, q, { breathe: false }); art.nameBar(g, c, q.x, q.y + q.h + 4, q.w, 62); }
-      g.restore();
-      g.fillStyle = YELLOW; const y = r.y + r.h / 2;
-      for (const x of [r.x - 8, r.x + r.w + 8]) { const d = x < 360 ? 1 : -1; g.beginPath(); g.moveTo(x - d * 26, y - 22); g.lineTo(x, y); g.lineTo(x - d * 26, y + 22); g.fill(); }
-      return;
-    }
-    const cx = r.x + r.w / 2, cy = r.y + r.h / 2, k = this.vk;
-    g.translate(cx + this.vdx, cy); g.scale(k, k); g.translate(-cx, -cy);
-    art.villainPanel(g, v, r, { t, flash: this.vflash, dy: this.vdy, breathe: !calm, mad: this.mad ? 0.5 + 0.5 * Math.sin(t * 9) : 0 });
-    g.restore();
-    const d = this.docked || 0, bw = lerp(r.w, BAR.w, d), by = r.y + r.h + 4;
-    if (this.name) art.nameBar(g, v, r.x, by, bw, lerp(62, BAR.h, d), { hp: this.hp, ghost: this.ghost, k: this.name });
-    if (this.threat != null) {
-      const x = lerp(404, 409, d), y = lerp(r.y + r.h - 176, 770, d);
-      if (d < 0.02) { g.fillStyle = 'rgba(20,17,15,.55)'; g.fillRect(x - 12, y - 12, 208, 178); }
-      art.score(g, 'THREAT', this.threat, x, y, lerp(184, 154, d), { fill: BONE, bg: v.color, fg: art.readable(v.color), k: this.threatK || 1 });
-    }
-    if (this.power != null) { const p = this.powerAt; art.score(g, 'YOUR POWER', this.power, lerp(245, 409, p), lerp(204, 594, p) - Math.sin(p * Math.PI) * 40, lerp(230, 154, p), { fill: YELLOW, bg: YELLOW, fg: INK, k: this.powerK || 1, h: lerp(146, 118, p) }); }
+    const { villain: v, bar, foe, odds: o, show: a } = this, n = o ? o.shown : 0, c = n >= 60 ? '#5BE38B' : n >= 35 ? YELLOW : n >= 15 ? '#FF9A2E' : '#FF5A43';
+    // Never quite nothing and never quite sure, so nobody knows the ending before the bell.
+    const big = this.power != null ? { big: this.power, color: YELLOW, bigK: this.powerK } : o ? { big: n < 3 ? '<3%' : n > 97 ? '>97%' : `${n}%`, color: c, bigK: o.k, by: o.by && o.flash > 0.02 ? `${o.by > 0 ? '+' : '-'}${Math.abs(o.by)}` : '' } : {};
+    drawBar(g, v, { p: bar.p, label: bar.label, hot: bar.hot, k: bar.k, a, need: v.threat, nudge: o && Math.abs(o.by) >= 12 && o.flash > 0.02 ? Math.sin(t * 60) * 5 * o.flash : 0, ...big });
+    if (foe.a > 0.01) drawFoe(g, v, FOE, { t, calm: this.s.calm, ...foe, a: foe.a * a, over: this.inside ? 0 : FOE.over });
   }
 
-  drawDeck(g, t) {
-    for (const [i, x] of [[0, 222], [2, 498], [1, 360]]) { const k = i === 1 ? 1.12 : 0.92, b = this.s.calm ? 0 : Math.sin(t * 2.6 + i) * 4, j = this.itch * 7; g.save(); g.translate(x + Math.sin(t * 61 + i * 2) * j, 292 + b + Math.cos(t * 53 + i) * j); g.rotate((i - 1) * 0.07 + Math.sin(t * 47 + i) * j * 0.006); g.scale(k, k); g.drawImage(art.cardBack(), -TILE.w / 2, -TILE.h / 2); g.restore(); }
+  /** The best hero in their corner, what they send along the bottom, and where it lands. */
+  drawChamp(g, t) {
+    const { who, side, up, q, hit } = this.champ, cv = champion(who), x = CORNER.x(side);
+    if (up > 0.01) { g.save(); g.beginPath(); g.rect(-20, 0, W + 40, CORNER.y); g.clip(); g.globalAlpha = clamp(up * 2); g.drawImage(cv, x - cv.width / 2, CORNER.y - cv.height + (1 - up) * 240 + (this.s.calm ? 0 : Math.sin(t * 2.2) * 3)); g.restore(); }
+    if (q) shoot(g, who, q, t, { x: x - side * 40, y: CORNER.y - 70 }, foeAt);
+    if (hit) tiny(g, who, hit, t, foeAt.x, foeAt.y, 150);
   }
 
-  drawOdds(g, t) {
-    const o = this.odds, n = o.shown, c = n >= 60 ? '#5BE38B' : n >= 35 ? YELLOW : n >= 15 ? '#FF9A2E' : '#FF5A43', shiver = Math.abs(o.by) >= 12 && o.flash > 0.02 ? Math.sin(t * 60) * 4 * o.flash : 0;
-    art.score(g, 'WIN CHANCE', `${n}%`, 409 + shiver, 606, 154, { fill: c, bg: INK, fg: BONE, k: Math.max(0.01, o.k), h: 92 });
-    if (o.by && o.flash > 0.02) art.shout(g, `${o.by > 0 ? '+' : '-'}${Math.abs(o.by)}`, 486, 560 - (1 - o.flash) * 22, 46, { fill: o.by > 0 ? '#5BE38B' : '#FF5A43', u: 60, a: clamp(o.flash * 2.4), ew: 6 });
-  }
+  /** A small strip to the left (-1) or right (1) of the card at the top. */
+  beside(g, text, side, bg, fg, k = 1) { const h = 30, max = 122, w = Math.min(max, typeWidth(text, h * 0.56, { u: 48, track: 3 }) + h * 0.9); art.line(g, text, WHEEL.x + side * (WHEEL.card / 2 + 9 + w / 2), WHEEL.y - 14, h, { bg, fg, k, max }); }
 
   drawBanner(g, t) {
-    const { team, k, a, who, final } = this.banner, y = 262;
-    g.save(); g.globalAlpha = a;
-    if (!this.s.calm) for (let i = 1; i < who.length; i++) { const p = mid(who[i - 1]), q = mid(who[i]); bolt(g, p.x, p.y, q.x, q.y, { color: team.color, w: 9, seed: Math.floor(t * 24) + i * 7, jag: 0.12, forks: 1 }); }
-    for (const q of who) { g.strokeStyle = team.color; g.lineWidth = 7 + Math.sin(t * 24) * 3; g.strokeRect(q.x, q.y, TILE.w, TILE.h); }
-    g.restore();
-    if (final) { art.line(g, `${team.name} +${TEAM_BONUS}`, 360, 388, 46, { bg: team.color, fg: INK, k: k * a, max: 396 }); return; } // under the score, clear of the eyes
-    art.line(g, 'TEAM-UP', 360, y - 34, 34, { bg: INK, fg: team.color, k: k * a, max: 200 });
-    art.shout(g, team.name, 360, y + 4, 62, { w: 392, max: 84, fill: team.color, k: lerp(1.6, 1, clamp(k)), a: clamp(k * 2) * a, ew: 8, rot: -0.03 });
-    art.line(g, `+${TEAM_BONUS} POWER`, 360, y + 78, 40, { bg: team.color, fg: INK, k: k * a, max: 240 });
+    const { team, k, who } = this.banner;
+    if (!this.s.calm) for (const side of [-1, 1]) { const l = who.filter((q) => q.side === side).sort((a, b) => a.y - b.y); for (let i = 1; i < l.length; i++) { const p = middle(l[i - 1]), q = middle(l[i]); bolt(g, p.x, p.y, q.x, q.y, { color: team.color, w: 8, seed: Math.floor(t * 24) + i * 7, jag: 0.12, forks: 0 }); } } // down the side, never across
+    for (const q of who) { g.strokeStyle = team.color; g.lineWidth = 6 + Math.sin(t * 24) * 3; g.strokeRect(q.x, q.y + q.dy, SLIM.w, SLIM.h); }
+    say(g, `${team.name} TEAM-UP +${TEAM_BONUS}`, { k, bg: team.color, fg: INK });
   }
 
   /** This hero would complete a team: the ones already in place wave them over. */
   drawHint(g, t) {
-    const { team, who } = this.hint, b = 0.5 + 0.5 * Math.sin(t * 7);
-    for (const q of who) { g.strokeStyle = team.color; g.lineWidth = 5 + b * 5; g.strokeRect(q.x, q.y, TILE.w, TILE.h); }
-    art.line(g, `+${TEAM_BONUS} ${team.name}`, 462, 178, 38, { bg: INK, fg: team.color, k: 1 + b * 0.05, max: 196 });
+    const { team, n, who } = this.hint, b = 0.5 + 0.5 * Math.sin(t * 7);
+    for (const q of who) { g.strokeStyle = team.color; g.lineWidth = 4 + b * 4; g.strokeRect(q.x, q.y, SLIM.w, SLIM.h); }
+    this.beside(g, n > 1 ? `+${TEAM_BONUS * n} TWO TEAMS` : `+${TEAM_BONUS} ${team.name}`, 1, INK, team.color, 1 + b * 0.04);
   }
 
-  /** Light pouring down where the card is about to be. */
-  drawBeam(g) {
-    const { color, tier, p } = this.beam, a = Math.sin(clamp(p) * Math.PI), w = (tier ? 90 : 150) * (0.4 + 0.6 * ease.out(clamp(p * 2.4)));
-    g.globalCompositeOperation = 'lighter';
-    for (const [k, m] of [[1, 0.5], [0.55, 0.6], [0.2, 0.9]]) { const q = g.createLinearGradient(0, -40, 0, 560); q.addColorStop(0, art.alpha(k < 0.3 ? '#FFFFFF' : color, 0.95)); q.addColorStop(0.62, art.alpha(k < 0.3 ? '#FFFFFF' : color, 0.6)); q.addColorStop(1, art.alpha(color, 0)); g.globalAlpha = a * m; g.fillStyle = q; g.beginPath(); g.moveTo(360 - w * k * 0.55, -40); g.lineTo(360 + w * k * 0.55, -40); g.lineTo(360 + w * k, 560); g.lineTo(360 - w * k, 560); g.fill(); }
-    g.globalAlpha = a; put(g, glow(color), 360, 290, tier ? 170 : 280); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-  }
-
-  drawReel(g) {
-    const r = this.reel, x0 = 157, x1 = 563, cy = 290;
-    g.save(); g.globalAlpha = r.a;
-    g.beginPath(); g.rect(x0, 176, x1 - x0, 232); g.clip();
-    g.fillStyle = 'rgba(20,17,15,.55)'; g.fillRect(x0, 200, x1 - x0, 182);
-    const n = Math.floor(r.pos + 0.5), blur = clamp(Math.abs(r.v) * 1.7);
-    for (const i of [n - 2, n + 2, n - 1, n + 1, n]) {
-      const c = r.items[i]; if (!c) continue;
-      const d = i - r.pos, near = clamp(1 - Math.abs(d)), k = 0.9 + near * 0.3, x = 360 + d * 146;
-      const sp = art.tileSprite(c);
-      g.save(); g.translate(x, cy); g.scale(k * (1 + blur * 0.35), k);
-      g.globalAlpha = r.a * (blur > 0.45 ? 0.6 : 1);
-      g.drawImage(sp, -TILE.w / 2, -TILE.h / 2 - TILE.top);
-      if (blur > 0.45) { g.globalAlpha = r.a * 0.35; g.drawImage(sp, -TILE.w / 2 + 34, -TILE.h / 2 - TILE.top); g.drawImage(sp, -TILE.w / 2 - 34, -TILE.h / 2 - TILE.top); }
-      if (near < 0.98) { g.globalAlpha = r.a * 0.5 * (1 - near); g.fillStyle = INK; g.fillRect(-TILE.w / 2, -TILE.h / 2, TILE.w, TILE.h); }
-      g.restore();
-    }
-    g.fillStyle = BONE; g.fillRect(x0, 196, x1 - x0, 4); g.fillRect(x0, 382, x1 - x0, 4);
-    g.fillStyle = YELLOW;
-    g.beginPath(); g.moveTo(342, 180); g.lineTo(378, 180); g.lineTo(360, 206); g.fill();
-    g.beginPath(); g.moveTo(342, 404); g.lineTo(378, 404); g.lineTo(360, 376); g.fill();
-    g.restore();
+  /** Light bursting out of the spot where the card is about to be. */
+  drawBeam(g, t) {
+    const { color, p } = this.beam, a = Math.sin(clamp(p) * Math.PI), r = 190 * ease.out(clamp(p * 2.2));
+    g.save(); g.translate(WHEEL.x, WHEEL.y - 14); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a; g.save(); g.rotate(t * 0.9); put(g, rays('#FFE9A8'), 0, 0, r); g.restore(); put(g, glow(color), 0, 0, r * 0.7);
+    g.lineCap = 'round'; for (let i = 0; i < 16; i++) { const q = clamp(p * 1.7 - hash(i, 2) * 0.5), an = hash(i, 5) * 6.3, d = 70 + 110 * ease.out(q); if (!q || q >= 1) continue; g.globalAlpha = 1 - q; g.strokeStyle = i % 2 ? '#FFFFFF' : color; g.lineWidth = 5 * (1 - q) + 1; g.beginPath(); g.moveTo(Math.cos(an) * d, Math.sin(an) * d); g.lineTo(Math.cos(an) * (d + 24), Math.sin(an) * (d + 24)); g.stroke(); }
+    g.restore(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.lineCap = 'butt';
   }
 
   drawReroll(g) {
-    const x = 404, y = 398, w = 160, h = 46, k = this.s.press === 'reroll' ? 0.94 : 1;
+    const x = 375, y = LINE.y, w = 172, h = 46, k = this.s.press === 'reroll' ? 0.94 : 1;
     g.save(); g.translate(x + w / 2, y + h / 2); g.scale(k, k); g.translate(-w / 2, -h / 2);
     g.fillStyle = INK; g.fillRect(0, 0, w, h); g.strokeStyle = BONE; g.lineWidth = 3; g.strokeRect(1.5, 1.5, w - 3, h - 3);
-    g.lineWidth = 4; g.beginPath(); g.arc(25, 23, 9.5, -0.5, 4.1); g.stroke(); g.fillStyle = BONE; g.beginPath(); g.moveTo(27, 9); g.lineTo(41, 14); g.lineTo(30, 24); g.fill();
-    art.lettering(g, `${this.rerolls} REROLL${this.rerolls > 1 ? 'S' : ''}`, 48, 13, 20, { w: 100, fill: BONE, track: 3 });
+    g.lineWidth = 4; g.beginPath(); g.arc(27, 23, 9.5, -0.5, 4.1); g.stroke(); g.fillStyle = BONE; g.beginPath(); g.moveTo(29, 9); g.lineTo(43, 14); g.lineTo(32, 24); g.fill();
+    art.lettering(g, `${this.rerolls} REROLL${this.rerolls > 1 ? 'S' : ''}`, 52, 13, 20, { w: 108, fill: BONE, track: 3 });
     g.restore();
   }
 }

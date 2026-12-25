@@ -2,7 +2,6 @@
 // Which hero does what is "sig" and "glow" in data/stats.json.
 import { INK, BONE } from './config.js';
 import { ease, lerp, clamp } from './stage.js';
-import { shout } from './art.js';
 import { hash, glow, halo, put, bolt, strike } from './fx.js';
 
 const TAU = Math.PI * 2;
@@ -68,7 +67,7 @@ const styled = (kind, k = 1) => (g, q, t, r, c) => strike(g, kind, clamp(0.04 + 
 
 const HIT = {
   beam(g, q, t, r, c) { g.globalAlpha = 1 - q; burst(g, r * 1.1, q, c, 14); burst(g, r * 0.7, q, '#fff', 14); g.globalAlpha = 1; ripples(g, q, r, c); },
-  thunder: styled('shock', 0.8), smash: styled('smash', 0.92), claw: styled('claw', 0.86), metal: styled('metal', 0.8), spell: styled('magic', 0.92), cosmic: styled('cosmic', 0.86), fire: styled('fire', 0.8), boom: styled('fire', 1),
+  thunder: styled('shock', 0.8), smash: styled('smash', 0.92), claw: styled('claw', 0.86), metal: (g, q, t, r, c) => SHOW.metal(g, q, t, r * 0.8, c), spell: styled('magic', 0.92), cosmic: styled('cosmic', 0.86), fire: styled('fire', 0.8), boom: styled('fire', 1),
   shield(g, q, t, r, c) { g.globalAlpha = 1 - q; burst(g, r, q, '#fff', 9); g.globalAlpha = 1; ripples(g, q, r, c); g.save(); g.translate(r * 0.9 * q, -r * 1.7 * q); g.rotate(t * 20); g.globalAlpha = clamp(3 - q * 3); disc(g, 50, c); g.restore(); },
   guns(g, q, t, r, c) { for (let i = 0; i < 8; i++) { const p = (q - i * 0.07) / 0.3, x = (hash(i, 3) - 0.5) * r * 1.5, y = (hash(i, 4) - 0.5) * r * 1.2; if (p < 0) continue; g.save(); g.translate(x, y); g.globalAlpha = clamp((1 - q) * 3); g.fillStyle = INK; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fill(); g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); for (let j = 0; j < 5; j++) { const a = hash(i, 10 + j) * TAU; g.moveTo(0, 0); g.lineTo(Math.cos(a) * 26, Math.sin(a) * 26); } g.stroke(); if (p < 1) { g.globalAlpha = 1 - p; burst(g, 58, p, '#FFE9A8', 8); burst(g, 34, p, c, 8); } g.restore(); } },
   arrow(g, q, t, r, c) { ripples(g, q, r * 0.8, c); g.save(); g.globalAlpha = clamp((1 - q) * 3); g.rotate(0.5 + Math.sin(t * 80) * 0.05 * (1 - q)); dart(g, 128, c); g.restore(); },
@@ -89,22 +88,70 @@ const HIT = {
   stretch(g, q, t, r, c) { g.globalAlpha = 1 - q; burst(g, r * 1.05, q, INK, 11); burst(g, r * 0.94, q, c, 11); burst(g, r * 0.6, q, '#fff', 11); g.globalAlpha = 1; },
 };
 
+/** Some have a different way of showing off when nobody is being hit. */
+const SHOW = {
+  /** Wings, folding out from behind the card, and the wind they make. */
+  gust(g, q, t, r, c) {
+    const open = ease.back(clamp(q * 2.4)), a = clamp((1 - q) * 3.4), beat = Math.sin(q * 15) * 0.07 * clamp(q * 3); g.lineJoin = 'round';
+    for (const s of [-1, 1]) { g.save(); g.scale(s, 1); for (let i = 8; i >= 0; i--) { const L = r * (1.42 - i * 0.075), w = r * 0.075; g.save(); g.globalAlpha = a; g.translate(r * 0.16, -r * 0.12 + i * 5); g.rotate((1 - open) * 1.35 + open * (-0.62 + i * 0.17 + beat)); g.fillStyle = i < 3 ? c : i % 2 ? '#E9EDF2' : '#B9C2CC'; g.strokeStyle = INK; g.lineWidth = 4; g.beginPath(); g.moveTo(0, -w * 0.7); g.lineTo(L * 0.82, -w); g.quadraticCurveTo(L, -w * 0.8, L, 0); g.quadraticCurveTo(L * 0.9, w * 0.7, L * 0.7, w * 0.8); g.lineTo(0, w * 0.7); g.closePath(); g.stroke(); g.fill(); g.restore(); } g.restore(); }
+    g.lineCap = 'round'; for (let i = 0; i < 8; i++) { const s = i % 2 ? 1 : -1, p = clamp(q * 1.5 - hash(i, 4) * 0.4); if (!p || p >= 1) continue; const y = r * (0.35 + 0.6 * hash(i, 2)); g.globalAlpha = (1 - p) * 0.8; g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.moveTo(s * r * (0.5 + p * 1.1), y); g.lineTo(s * r * (0.8 + p * 1.3), y + 6); g.stroke(); } g.globalAlpha = 1; g.lineCap = 'butt';
+  },
+  /** A wall of sound: bars that jump to a beat, all the way round. */
+  sonic(g, q, t, r, c) {
+    const n = 34, a = clamp((1 - q) * 3), grow = ease.back(clamp(q * 3)); g.lineCap = 'round';
+    for (const [col, w, k] of [[INK, 15, 1.03], [c, 10, 1], ['#FFFFFF', 3.5, 0.94]]) { g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); for (let i = 0; i < n; i++) { const an = (i / n) * TAU, beat = 0.5 + 0.5 * Math.sin(q * 34 + i * 1.7) * Math.cos(i * 0.9 + q * 11), d0 = r * 0.72 * grow, d1 = d0 + r * (0.12 + 0.62 * beat) * grow * (1 - q * 0.35) * k; g.moveTo(Math.cos(an) * d0, Math.sin(an) * d0); g.lineTo(Math.cos(an) * d1, Math.sin(an) * d1); } g.stroke(); }
+    g.globalAlpha = 1; g.lineCap = 'butt';
+  },
+  /** A mind opening: an eye of light. The cards next to it feel it too, see game.js. */
+  psychic(g, q, t, r, c) {
+    const open = ease.out(clamp(q * 2.6)), a = clamp((1 - q) * 3), w = r * 1.35, h = r * 0.95 * open; lighter(g, () => { g.globalAlpha = a * 0.75; put(g, glow(c), 0, 0, r * 1.15); }); g.globalAlpha = a; g.lineJoin = 'round';
+    for (const [col, lw] of [[INK, 15], [c, 9], ['#FFFFFF', 3]]) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(-w, 0); g.quadraticCurveTo(0, -h * 1.7, w, 0); g.quadraticCurveTo(0, h * 1.7, -w, 0); g.closePath(); g.stroke(); }
+    g.strokeStyle = c; g.lineCap = 'round'; for (let i = 0; i < 18; i++) { const an = (i / 18) * TAU + q * 0.8, d = r * (0.98 + 0.06 * Math.sin(q * 20 + i)); if (Math.abs(Math.sin(an)) < 0.35) continue; g.globalAlpha = a * 0.9; g.lineWidth = 6; g.beginPath(); g.moveTo(Math.cos(an) * d, Math.sin(an) * d * open); g.lineTo(Math.cos(an) * d * 1.22, Math.sin(an) * d * 1.22 * open); g.stroke(); } g.globalAlpha = 1; g.lineCap = 'butt';
+  },
+  /** Three arrows, one after the other, all in the same card. */
+  arrow(g, q, t, r, c) { for (const [i, an] of [0.55, 2.5, -0.75].entries()) { const p = clamp((q - i * 0.13) / 0.1); if (!p) continue; const since = q - i * 0.13 - 0.1; g.save(); g.globalAlpha = clamp((1 - q) * 3.4); g.rotate(an + (since > 0 ? Math.sin(since * 90) * 0.06 * Math.exp(-since * 16) : 0)); g.translate(-r * (0.42 + 2 * (1 - p)), 0); dart(g, r * 0.95, c); g.restore(); if (since > 0 && since < 0.2) { g.save(); g.rotate(an); g.translate(-r * 0.42, 0); g.globalAlpha = 1 - since * 5; burst(g, r * 0.4, since * 5, '#fff', 7); g.restore(); } } g.globalAlpha = 1; },
+  /** Steel plates come flying in from all sides and lock together. */
+  metal(g, q, t, r) {
+    const n = 9, a = clamp((1 - q) * 3.4), lock = clamp((q - 0.3) / 0.12); g.lineJoin = 'round';
+    for (let i = 0; i < n; i++) {
+      const p = clamp((q - i * 0.012) / 0.3), ang = (i / n) * TAU + 0.2, d = r * lerp(1.9, 0.72, ease.in(p)), w = r * 0.56, h = r * 0.4; if (!p) continue;
+      g.save(); g.globalAlpha = Math.min(a, p * 3); g.rotate(ang); g.translate(d + Math.sin(q * 70) * 5 * (1 - lock) * lock, 0); g.rotate((1 - p) * 2.2); const s = g.createLinearGradient(-h / 2, -w / 2, h / 2, w / 2); s.addColorStop(0, '#F3F6FA'); s.addColorStop(0.45, '#AEB9C6'); s.addColorStop(0.55, '#7C8796'); s.addColorStop(1, '#D5DDE6');
+      g.fillStyle = s; g.strokeStyle = INK; g.lineWidth = 6; g.beginPath(); g.moveTo(-h / 2, -w * 0.4); g.lineTo(h / 2, -w * 0.62); g.lineTo(h / 2, w * 0.62); g.lineTo(-h / 2, w * 0.4); g.closePath(); g.stroke(); g.fill(); g.fillStyle = INK; for (const y of [-0.3, 0.3]) { g.beginPath(); g.arc(h * 0.18, w * y, 5, 0, 7); g.fill(); } g.restore();
+    }
+    if (q > 0.3 && q < 0.72) { const p = (q - 0.3) / 0.42; g.strokeStyle = '#FFE9A8'; g.lineCap = 'round'; for (let i = 0; i < 18; i++) { const b = hash(i, 3) * TAU, d = r * (0.7 + 0.6 * ease.out(p) * (0.5 + hash(i, 5))); g.globalAlpha = (1 - p) * 0.95; g.lineWidth = 5 * (1 - p) + 1; g.beginPath(); g.moveTo(Math.cos(b) * d, Math.sin(b) * d); g.lineTo(Math.cos(b) * (d + 22), Math.sin(b) * (d + 22)); g.stroke(); } g.lineCap = 'butt'; }
+    g.globalAlpha = 1;
+  },
+  /** Rings that close in, and then burst out much bigger than before. */
+  shrink(g, q, t, r, c) { const small = q < 0.34, k = small ? 1 - q / 0.34 : ease.outQuart((q - 0.34) / 0.66); for (let i = 0; i < 5; i++) { g.globalAlpha = small ? 0.9 : clamp((1 - q) * 2.4); lines(g, i % 2 ? '#fff' : c, 9, () => g.arc(0, 0, Math.max(2, r * k * (0.35 + i * 0.24)), 0, 7)); } g.globalAlpha = 1; },
+};
+
 /** Around a card that has just arrived, or a slot that has just been filled. */
 export function land(g, who, p, t, x, y, r) { if (p <= 0 || p >= 1) return; g.save(); g.translate(x, y); (HIT[who.sig] || HIT.blade)(g, p, t, r, who.glow); g.restore(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
 
-/** The word on a hit, slanted and loud. */
-export function word(g, text, p, x, y, h, color, rot = -0.12) { if (!text || p <= 0 || p >= 1) return; shout(g, text, x, y - h / 2 - p * 26, h, { fill: color, u: 56, ew: Math.max(5, h * 0.1), slant: 0.12, rot, k: p < 0.2 ? lerp(2, 1, ease.out(p / 0.2)) : 1, a: clamp((1 - p) * 3.4) }); }
+/** The same, small: for a spot in the bottom row, the corner, or the villain's little frame. */
+export function tiny(g, who, p, t, x, y, r) { if (p <= 0 || p >= 1) return; g.save(); g.translate(x, y); g.scale(r / 150, r / 150); land(g, who, p, t, 0, 0, 150); g.restore(); }
+/** A hero showing what they can do, behind their own card. */
+export function show(g, who, p, t, x, y, r) { if (!SHOW[who.sig]) { tiny(g, who, p, t, x, y, r); return; } if (p <= 0 || p >= 1) return; g.save(); g.translate(x, y); g.scale(r / 150, r / 150); SHOW[who.sig](g, p, t, 150, who.glow); g.restore(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
 
-export const TRAVEL = 0.34; // the part of an attack spent on the way
-/** One attack from a slot to the villain. A hero in the wrong job only manages a puff of smoke. */
-export function attack(g, a, t) {
-  const { who, from, to, p, weak, text } = a, dx = to.x - from.x, dy = to.y - from.y, d = Math.hypot(dx, dy);
+/** What the card itself does meanwhile. p: 0 to 1. Returns how big it is, and how far it has moved across and down. */
+export const TRICK = {
+  shrink: (p) => [p < 0.3 ? lerp(1.42, 0.1, ease.in(p / 0.3)) : p < 0.42 ? 0.1 : p < 0.86 ? lerp(0.1, 2.1, ease.back(clamp((p - 0.42) / 0.2))) : lerp(2.1, 1, ease.inOut((p - 0.86) / 0.14))],
+  blur: (p, slot) => { const far = [0, 1, -1, 0.7, 0], q = clamp(p / 0.72) * 4, i = Math.min(3, Math.floor(q)), way = lerp(far[i], far[i + 1], ease.inOut(q - i)); return [1.2, 0, way > 0 ? way * Math.max(150, 716 - slot.y) : way * Math.max(60, slot.y - 206)]; }, // up and down the side
+  bamf: (p) => [p < 0.12 ? 1.42 : p < 0.46 ? 0 : p < 0.86 ? 1.42 : lerp(1.42, 1, (p - 0.86) / 0.14)],
+  stretch: (p) => [1.42 + Math.sin(clamp(p * 1.4) * Math.PI * 3) * 0.3 * (1 - p)],
+};
+
+/** The whole move at full size, from one point to another. q: how far along it is, 0 to 1. */
+export function shoot(g, who, q, t, from, to) { if (q <= 0 || q >= 1) return; const dx = to.x - from.x, dy = to.y - from.y; g.save(); g.translate(from.x, from.y); g.rotate(Math.atan2(dy, dx)); (FLY[who.sig] || FLY.blade)(g, q, t, Math.hypot(dx, dy), who.glow); g.restore(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+
+/** What a hero has, on its way from their spot to the villain. It runs down the side of the picture and along the bottom, never across the player's face. Weak ones do not get far. */
+export function comet(g, c, t, tx, ty) {
+  const { from, color, p, weak } = c;
   if (p <= 0 || p >= 1) return;
-  if (weak) {
-    const q = clamp(p / 0.5), x = lerp(from.x, to.x, 0.42 * ease.out(q)), y = lerp(from.y, to.y, 0.42 * ease.out(q)) + 130 * p * p;
-    for (let i = 0; i < 5; i++) { g.globalAlpha = 0.6 * (1 - p); put(g, halo('#A9A298'), x + (hash(i, 1) - 0.5) * 60 * (1 + p), y + (hash(i, 2) - 0.5) * 50 - p * 40, 24 + 36 * p); } g.globalAlpha = 1;
-    word(g, text, p, x, y - 40, 40, BONE, 0.1); return;
-  }
-  if (p < TRAVEL + 0.06) { g.save(); g.translate(from.x, from.y); g.rotate(Math.atan2(dy, dx)); (FLY[who.sig] || FLY.blade)(g, clamp(p / TRAVEL), t, d, who.glow); g.restore(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
-  if (p > TRAVEL - 0.03) { const q = clamp((p - TRAVEL) / (1 - TRAVEL)); land(g, who, q, t, to.x, to.y, a.r || 150); word(g, text, q, a.big ? 330 : to.x + (from.x < 360 ? 96 : -96), to.y - 96, 58 * (a.big || 1), who.glow); }
+  if (weak) { for (let j = 0; j < 5; j++) { g.globalAlpha = 0.55 * (1 - p); put(g, halo('#A9A298'), from.x + (hash(j, 1) - 0.5) * 50 * (1 + p), from.y + 40 + p * 60 + (hash(j, 2) - 0.5) * 36, 14 + 24 * p); } g.globalAlpha = 1; return; }
+  const out = from.x < tx ? -1 : 1, x1 = from.x + out * 4, y1 = Math.max(from.y + 150, 800), x2 = tx + out * 170, y2 = ty + 84, at = (q) => { const u = 1 - q; return [u * u * u * from.x + 3 * u * u * q * x1 + 3 * u * q * q * x2 + q * q * q * tx, u * u * u * (from.y + 30) + 3 * u * u * q * y1 + 3 * u * q * q * y2 + q * q * q * ty]; };
+  const go = ease.inOut(clamp(p / 0.56)), fade = clamp((1 - p) * 2.4);
+  g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const [col, w, a] of [[color, 20, 0.35], [color, 9, 0.9], ['#FFFFFF', 4, 1]]) { g.globalAlpha = a * fade; g.strokeStyle = col; g.lineWidth = w * fade; g.beginPath(); for (let j = 0; j <= 14; j++) { const q = clamp(go - 0.45 * (1 - j / 14) * (1 - clamp((p - 0.56) * 2.4))); const [x, y] = at(q); j ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+  g.globalAlpha = fade; const [hx, hy] = at(go); put(g, glow(color), hx, hy, 44 + Math.sin(t * 40) * 4); g.restore(); g.globalAlpha = 1;
 }
