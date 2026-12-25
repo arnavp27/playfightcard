@@ -6,7 +6,10 @@ let muted = false;
 // The soundtrack has a channel of its own, so it can step back for a big hit or for the player's voice.
 let score = null, dip = null, step = null, ear = null, earTimer = 0, tune = true, into = null;
 let desk = null, aside = null; // in the recording only: where voice and game meet, and the game stepping aside for the voice
-const LOUD = 0.42; // the soundtrack next to the effects
+// How loud everything is. The player's voice comes first, so the game stays under it.
+const EFFECTS = 0.55, LOUD = 0.29;       // the effects, and the soundtrack next to them
+const UNDER = 0.42, HUSH = 0.36;         // while the player is talking: how much of the game is left in the video, and how much of the music on top of that
+const VOICE = 1.15;                      // the voice itself
 // Opening the microphone can change an iPhone's sample rate, which makes an engine built earlier crackle.
 const REBUILD = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
 
@@ -30,7 +33,7 @@ export const audio = {
       if (!AC) return Promise.resolve();
       if (!told) { told = true; session('playback'); }
       try { ctx = new AC({ latencyHint: 'interactive' }); } catch { return Promise.resolve(); }
-      game = ctx.createGain(); game.gain.value = muted ? 0 : 0.8;
+      game = ctx.createGain(); game.gain.value = muted ? 0 : EFFECTS;
       const squash = ctx.createDynamicsCompressor();
       squash.threshold.value = -14; squash.ratio.value = 5; squash.attack.value = 0.003; squash.release.value = 0.16;
       speaker = ctx.createGain(); mixed = ctx.createGain(); mixed.gain.value = 0.9;
@@ -70,7 +73,7 @@ export const audio = {
     // The voice is why people watch: rumble out, quiet words up, loud ones held.
     const cut = ctx.createBiquadFilter(), even = ctx.createDynamicsCompressor(), g = ctx.createGain();
     cut.type = 'highpass'; cut.frequency.value = 90;
-    even.threshold.value = -24; even.knee.value = 12; even.ratio.value = 3; even.attack.value = 0.004; even.release.value = 0.2; g.gain.value = 0.85;
+    even.threshold.value = -24; even.knee.value = 12; even.ratio.value = 3; even.attack.value = 0.004; even.release.value = 0.2; g.gain.value = VOICE;
     micNode.connect(cut); cut.connect(even); even.connect(g); g.connect(desk);
     listen(micNode);
   },
@@ -81,7 +84,7 @@ export const audio = {
   /** Sound off for as long as nobody is here. The next unlock() brings it back. */
   rest() { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); },
 
-  mute(v) { muted = v; if (game) { game.gain.setTargetAtTime(v ? 0 : 0.8, ctx.currentTime, 0.02); score.gain.setTargetAtTime(v || !tune ? 0 : LOUD, ctx.currentTime, 0.02); } },
+  mute(v) { muted = v; if (game) { game.gain.setTargetAtTime(v ? 0 : EFFECTS, ctx.currentTime, 0.02); score.gain.setTargetAtTime(v || !tune ? 0 : LOUD, ctx.currentTime, 0.02); } },
 
   /** The soundtrack on its own, for people who want to add their own song later. */
   get music() { return tune; },
@@ -98,7 +101,7 @@ function listen(node) {
   earTimer = setInterval(() => {
     if (!ctx || ctx.state !== 'running') return;
     ear.getByteTimeDomainData(d); let e = 0; for (const x of d) e += (x - 128) ** 2;
-    if (Math.sqrt(e / 512) / 128 > 0.045) { calm = 8; step.gain.setTargetAtTime(0.42, ctx.currentTime, 0.07); aside.gain.setTargetAtTime(0.66, ctx.currentTime, 0.06); } else if (calm && --calm === 0) for (const g of [step, aside]) g.gain.setTargetAtTime(1, ctx.currentTime, 0.4);
+    if (Math.sqrt(e / 512) / 128 > 0.03) { calm = 9; step.gain.setTargetAtTime(HUSH, ctx.currentTime, 0.06); aside.gain.setTargetAtTime(UNDER, ctx.currentTime, 0.05); } else if (calm && --calm === 0) for (const g of [step, aside]) g.gain.setTargetAtTime(1, ctx.currentTime, 0.4);
   }, 90);
 }
 

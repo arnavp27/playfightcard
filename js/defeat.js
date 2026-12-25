@@ -25,10 +25,10 @@ function worn(g, ch, u, pad, deep) {
 }
 
 export class Defeat extends Ending {
-  /** m: the match. best and worst: the slots that did most and least. text: what the villain has to say. could: the best these seven had in them. ask: the last line. */
-  constructor(m, { best, worst, power, text, could = null, ask = '' }) {
+  /** m: the match. best and worst: the slots that did most and least. text: what the villain has to say. could: the best these seven had in them. */
+  constructor(m, { best, worst, power, text, could = null }) {
     super(m, 'DEFEATED', worn, 90);
-    this.best = best; this.worst = worst; this.power = power; this.text = text; this.could = could; this.ask = ask; this.hot = this.v.glow; this.inside = flatTop(this.v.cut);
+    this.best = best; this.worst = worst; this.power = power; this.text = text; this.could = could; this.hot = this.v.glow; this.inside = flatTop(this.v.cut);
     this.grey = 0; this.near = 0; this.shade = 0; this.flash = 0;
     this.grains = m.s.calm ? null : new Grains(this.v.fx, this.hot, { x: NEAR.x + NEAR.w / 2, y: NEAR.y + NEAR.h / 2 });
   }
@@ -44,8 +44,7 @@ export class Defeat extends Ending {
     await this.reaction(3100, 0.27, this.text, this.v.color, art.readable(this.v.color));
     this.back();
     await this.redo();
-    if (this.ask) await this.flip(this.ask, BONE);
-    await s.wait(900);
+    await this.hide(); await s.wait(500);
   }
 
   // ---- the quiet before it happens ----
@@ -127,8 +126,8 @@ export class Defeat extends Ending {
     sfx.lose(); quietly(s.wait(3150).then(() => music.play('lose'))); m.champ = null; m.foe.a = 0; for (const l of this.letters) { l.k = 1; l.a = 0; } this.best.away = false;
     await s.tween(500, (e) => { for (const l of this.letters) l.a = e; this.near = e; m.show = 1 - e; for (const q of m.slots) if (q !== worst) q.dim = 0.5 * e; }); await s.wait(500);
     await this.tidy(`${this.power} VS ${this.v.threat}`, BONE); this.live = 1; await this.flip(this.text, this.v.color, art.readable(this.v.color)); await s.wait(1700); this.live = 0;
-    await this.blame(); await this.redo(); if (this.ask) await this.flip(this.ask, BONE);
-    await s.wait(900);
+    await this.blame(); await this.redo(); await this.hide();
+    await s.wait(500);
   }
 
   // ---- drawing ----

@@ -10,7 +10,7 @@ import * as art from './art.js';
 
 export const CAP = 136;                          // height of the big letters
 export const SLAM = { x: 346, y: 802, k: 1 };    // the word as it lands: below the player's mouth, left of the apps' own buttons
-const WIDE = 540, REST = { x: 360, y: 236, k: 0.46 }, REACT = 'LIVE REACTION';
+const WIDE = 540, REST = { x: 360, y: 236, k: 0.46 }, REACT = 'LIVE REACTION', LOW = 964; // the line of words sits where the villain's name was, as far from the player's face as it gets
 
 export class Ending {
   /** paint draws one letter of the word. */
@@ -83,7 +83,7 @@ export class Ending {
       g.save(); g.translate(708 - tw, 159 + h / 2); g.scale(1, this.live); g.fillStyle = INK; g.fillRect(0, -h / 2, tw, h);
       g.fillStyle = Math.floor(t * 2) % 2 && !this.s.calm ? '#7A1F18' : RED; g.beginPath(); g.arc(17, 0, 7.5, 0, 7); g.fill(); drawType(g, REACT, 33, -8, 16, { u: 48, track: 4, fill: BONE }); g.restore();
     }
-    if (w.k > 0.01) say(g, w.text, { k: w.k, bg: w.bg, fg: w.fg });
+    if (w.k > 0.01) say(g, w.text, { k: w.k, bg: w.bg, fg: w.fg, y: LOW });
   }
 
   /** The edges take on a colour. The middle stays as it is. */

@@ -22,10 +22,10 @@ function gold(g, ch, u, pad, deep) {
 }
 
 export class Victory extends Ending {
-  /** m: the match. best: the slot that did most. text, news and ask: what the line above the heroes says, one after the other. */
-  constructor(m, { best, power, text, news = '', ask = '' }) {
+  /** m: the match. best: the slot that did most. text and news: what the line at the bottom says, one after the other. */
+  constructor(m, { best, power, text, news = '' }) {
     super(m, 'VICTORY', gold);
-    this.best = best; this.text = text; this.news = news; this.ask = ask; this.result = power === this.v.threat ? `${power} IS JUST ENOUGH` : `${power} BEATS ${this.v.threat}`;
+    this.best = best; this.text = text; this.news = news; this.result = power === this.v.threat ? `${power} IS JUST ENOUGH` : `${power} BEATS ${this.v.threat}`;
     m.fx.clear = { x: 360, y: 520, rx: 250, ry: 330 };
     this.gold = 0; this.rate = 1; this.body = null; this.fall = null; this.bits = []; this.badge = 0;
     if (m.s.calm) return;
@@ -48,8 +48,7 @@ export class Victory extends Ending {
     await this.reaction(3000, 0.2, this.text, this.v.color, art.readable(this.v.color));
     this.back(); await this.salute();
     if (this.news) { await this.flip(this.news, YELLOW); await s.wait(1100); }
-    if (this.ask) await this.flip(this.ask, BONE);
-    await s.wait(900);
+    await this.hide(); await s.wait(500); // the last picture is the player and the score, nothing else
   }
 
   /** The same news without the fireworks, for people who asked their phone for less movement. */
@@ -60,8 +59,7 @@ export class Victory extends Ending {
     this.best.away = false; await s.tween(400, (e) => { for (const l of this.letters) l.a = e; m.show = 1 - e; }); m.champ = null; m.strip = null; this.best.gold = true; this.best.tag = 'MVP'; await s.wait(500);
     await this.tidy(this.result); this.live = 1; await this.flip(this.text, this.v.color, art.readable(this.v.color)); await s.wait(1900); this.live = 0;
     if (this.news) { await this.flip(this.news, YELLOW); await s.wait(1100); }
-    if (this.ask) await this.flip(this.ask, BONE);
-    await s.wait(900);
+    await this.hide(); await s.wait(500); // the last picture is the player and the score, nothing else
   }
 
   // ---- the villain leaves the picture, slowly ----

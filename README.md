@@ -40,7 +40,7 @@ Open the address it prints on a phone on the same Wi-Fi. The phone warns once ab
 | Characters and pictures | `characters/` |
 | Where the face is, for a picture that is framed badly | `"framing"` in `data/stats.json`: picture width, height, then the face as left, top, width, height (0 to 1) |
 | Rules, number of rerolls, team-ups and what they are worth, how hard Today's fight is, rating names | `js/rules.js` |
-| Words in the video and under the post: opening lines, closing questions, captions, hashtags | `js/lines.js` |
+| Words in the video and under the post: opening lines, captions, hashtags | `js/lines.js` |
 | Where everything sits in a villain fight, how big it is, and how the cards, the wheel and the villain's strip are drawn | `js/hud.js` |
 | Order and timing of each game | `js/game.js` |
 | How a villain arrives, and the cover picture | `js/entrance.js` |
@@ -51,7 +51,7 @@ Open the address it prints on a phone on the same Wi-Fi. The phone warns once ab
 | What each hero's power looks like: `SHOW` when they are placed, `FLY` and `HIT` for the last hit | `js/moves.js` |
 | Sparks, shattering, lightning, and each villain's style when they arrive | `js/fx.js` |
 | The soundtrack: melodies, instruments, which villain gets which, speed | `js/music.js` |
-| Every other sound | `js/audio.js` |
+| Every other sound, and how loud the effects, the music and the player's voice are (`EFFECTS`, `LOUD`, `UNDER`, `VOICE` at the top) | `js/audio.js` |
 | The villain album | `js/album.js` |
 | What the phone remembers (beaten villains, attempts, settings) | `js/record.js` |
 | Who can appear on the front page | `FACES` in `js/main.js` |

@@ -1,5 +1,5 @@
-// The words that get a video watched: the line it opens with, the question it ends on, and the caption for the post.
-// Change, add or remove anything. The first two lists are drawn by the game's own lettering, which knows
+// The words that get a video watched: the line it opens with, and the caption for the post.
+// Change, add or remove anything. The first lists are drawn by the game's own lettering, which knows
 // capitals, digits and . , ! ? ' - + % & : and nothing else. Keep the lines short.
 
 // What {boss}, {villain}, {mvp}, {worst}, {power}, {threat}, {best}, {n} and {all} mean:
@@ -24,16 +24,6 @@ const AGAIN = [['CAN I BEAT {villain}?', 'ATTEMPT {try}'], ['I WANT REVENGE', 'A
 /** Today's fight, the one where everybody gets the same villain and the same heroes. */
 const DAILY = [['TODAY\'S FIGHT', 'SAME HEROES FOR EVERYONE'], ['TODAY IT\'S {villain}', 'SAME HEROES FOR EVERYONE']];
 
-/** The last thing they see, on the line of words below the player's face. */
-const ENDS = {
-  win: ['WHO SHOULD I FIGHT NEXT?', 'CAN YOU BEAT MY {power}?', 'WHO WAS THE REAL MVP?', 'RATE THIS TEAM 1 TO 10', 'COULD YOU BEAT {villain}?'],
-  close: ['WAS THAT LUCK OR SKILL?', 'WHO SHOULD I FIGHT NEXT?', 'CAN YOU BEAT MY {power}?'],
-  lose: ['WHERE DID I GO WRONG?', 'WHAT WOULD YOU CHANGE?', 'WOULD YOU HAVE WON?'],
-  hopeless: ['WHO WOULD YOU NEED?', 'COULD ANYONE WIN THIS?', 'WHO SHOULD I FIGHT NEXT?'],
-  dailywin: ['SAME HEROES. BEAT MY {power}?', 'WHAT DID YOU GET TODAY?'],
-  dailylose: ['IT CAN BE DONE. CAN YOU?', 'WHAT DID YOU GET TODAY?'],
-};
-
 /** Ready to paste under the post. Any characters are fine here. */
 const CAPTIONS = {
   win: ['7 random heroes vs {villain}. {power} beats {threat} 🏆 Who should I fight next?', '{mvp} carried this whole team. {power} vs {villain}\'s {threat}. Can you beat that?', '{villain} looked unbeatable. {power} to {threat} 💪 Who is next?'],
@@ -54,7 +44,6 @@ const fill = (text, facts) => text.replace(/\{(\w+)\}/g, (_, k) => facts[k] ?? '
 
 /** known: the villain is no secret, because the player picked them or asked for a rematch. */
 export const hook = (facts, known, today) => { const [key, list] = today ? ['today', DAILY] : !known ? ['wheel', HOOKS] : facts.try > 1 ? ['again', AGAIN] : ['picked', PICKED]; return any(key, list).map((t) => fill(t, facts)); };
-export const ending = (kind, facts) => fill(any(kind, ENDS[kind]), facts);
 /** r: what a fight returned. */
 export function caption({ kind: how, facts }) {
   const kind = how === 'close' ? 'win' : (how === 'lose' || how === 'hopeless') && facts.try > 1 && Math.random() < 0.6 ? 'again' : how;
@@ -62,4 +51,4 @@ export function caption({ kind: how, facts }) {
   return `${fill(any(`post ${kind}`, CAPTIONS[kind]), facts)}\n\n${[...new Set(TAGS.map(tag))].filter(Boolean).map((t) => `#${t}`).join(' ')}`;
 }
 /** Everything that gets drawn, for checking that the lettering can write it. */
-export const drawn = () => [...HOOKS.flat(), ...PICKED.flat(), ...AGAIN.flat(), ...DAILY.flat(), ...Object.values(ENDS).flat()];
+export const drawn = () => [...HOOKS.flat(), ...PICKED.flat(), ...AGAIN.flat(), ...DAILY.flat()];

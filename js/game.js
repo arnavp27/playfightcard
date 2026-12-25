@@ -5,7 +5,7 @@ import { load } from './roster.js';
 import { sfx, haptic } from './audio.js';
 import { music } from './music.js';
 import { ease, lerp, clamp, CANCELLED } from './stage.js';
-import { hook, ending } from './lines.js';
+import { hook } from './lines.js';
 import { Entrance } from './entrance.js';
 import { Victory } from './victory.js';
 import { Defeat } from './defeat.js';
@@ -403,7 +403,7 @@ export class VillainMatch extends Match {
     if (!win) await s.wait(620); // it stopped. Nobody says anything.
     const could = bestLineUp(order.map((q) => q.who)), facts = { villain: this.villain.label, mvp: best.who.label, worst: worst.who.label, power, threat: this.villain.threat, best: could.power, n: new Set([...Object.keys(this.record.beaten), this.villain.id]).size, all: this.total, try: this.attempt };
     if (this.today) facts.best = this.today.best;
-    const kind = this.today ? (win ? 'dailywin' : 'dailylose') : win ? (power - this.villain.threat < 2 ? 'close' : 'win') : could.power >= this.villain.threat ? 'lose' : 'hopeless', ask = ending(kind, facts);
+    const kind = this.today ? (win ? 'dailywin' : 'dailylose') : win ? (power - this.villain.threat < 2 ? 'close' : 'win') : could.power >= this.villain.threat ? 'lose' : 'hopeless';
     const result = { mode: 'villain', win, power, threat: this.villain.threat, name: this.villain.label, id: this.villain.id, day: this.today ? this.today.day : '', kind, facts: { ...facts, villain: this.villain.name, mvp: best.who.name, worst: worst.who.name } };
     this.early = result; // whoever stops filming before the ending is over still gets it
     // The closest finishes get their own line.
@@ -411,11 +411,11 @@ export class VillainMatch extends Match {
     if (win) {
       const { beaten, streak, high, fights } = this.record;
       const news = this.today ? (power >= this.today.best ? 'PERFECT SCORE' : `BEST POSSIBLE: ${this.today.best}`) : this.attempt > 2 && !beaten[this.villain.id] ? `IT ONLY TOOK ${this.attempt} TRIES` : power === could.power ? 'PERFECT LINE-UP' : this.revenge ? 'REVENGE' : fights > 3 && power > high ? `NEW BEST: ${power}` : streak > 1 ? `${streak + 1} WINS IN A ROW` : beaten[this.villain.id] ? 'BEATEN AGAIN' : `VILLAIN ${facts.n} OF ${facts.all} DOWN`;
-      this.party = new Victory(this, { best, power, text: close || this.villain.win, news, ask });
+      this.party = new Victory(this, { best, power, text: close || this.villain.win, news });
       await this.party.run();
       return result;
     }
-    this.fall = new Defeat(this, { best, worst, power, text: close || this.villain.lose, could, ask });
+    this.fall = new Defeat(this, { best, worst, power, text: close || this.villain.lose, could });
     await this.fall.run();
     return result;
   }
