@@ -16,9 +16,9 @@ export async function loadRoster() {
   const data = await json('data/stats.json');
   let chars;
   try { chars = (await json(`${BASE}characters.json`)).characters; }
-  catch { // the list is missing: fall back to the plain cutouts
-    const make = (role, dir) => Object.keys(role === 'hero' ? data.heroes : data.villains).map((id) => ({ id, role, name: id.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' '), image: `cutouts/${dir}/${id}.png`, face: null }));
-    chars = [...make('hero', 'heroes'), ...make('villain', 'villains')];
+  catch { // the list is missing: every picture is named after its character, so the stats are enough
+    const make = (role, all) => Object.keys(all).map((id) => ({ id, role, name: id.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' '), image: `web/${id}.avif`, face: null }));
+    chars = [...make('hero', data.heroes), ...make('villain', data.villains)];
   }
   list = buildRoster(chars, data);
   for (const c of list) { c.state = 'idle'; c.label = c.name.toUpperCase().replace(/ THE .+$/, ''); } // Kraven the Hunter is just KRAVEN on a card

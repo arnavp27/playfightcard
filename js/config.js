@@ -13,9 +13,6 @@ export const APP = {
 // The video frame. All drawing uses these units.
 export const W = 720, H = 1280;
 
-// Instagram and TikTok cover the top, the bottom and the lower right with their own buttons.
-export const SAFE = { top: 154, bottom: 1024, right: 610 };
-
 export const INK = '#14110F', BONE = '#F4EDE0', YELLOW = '#FFC91F', RED = '#E5382A';
 
 // Flat printing-ink colours for the backs of the cards.

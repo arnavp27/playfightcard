@@ -37,7 +37,7 @@ Open the address it prints on a phone on the same Wi-Fi. The phone warns once ab
 
     python3 tools/publish.py
 
-This makes `public/playfightcard`: only what the game needs, without the original pictures, the tools, this file or the git history. It also fills in the address, which goes into the caption under each post and into the preview other apps show for the link, and packs the same files into one zip. Nothing is uploaded by the script. Phones that cannot read AVIF get the smaller pictures in `characters/small`.
+This makes `public/playfightcard`: only what the game needs, without the tools, this file or the git history. It also fills in the address, which goes into the caption under each post and into the preview other apps show for the link, and packs the same files into one zip. Nothing is uploaded by the script. Phones that cannot read AVIF get the smaller pictures in `characters/small`.
 
 To publish, go to **Workers & Pages** in the Cloudflare dashboard, then **Create application**, **Get started**, **Drag and drop your files**. Name the project `playfightcard` and drag the folder in. After a change, run the script again, open the project there, choose **Create deployment** and drag the folder in again.
 
@@ -49,7 +49,7 @@ The address and whether search engines may list the page are at the top of `tool
 | --- | --- |
 | Name, longest take, video quality, how often the front page shuffles | `js/config.js` (also the title in `index.html` and `manifest.webmanifest`) |
 | Stats, threat levels, win and loss lines | `data/stats.json` |
-| Characters and pictures | `characters/` |
+| Characters and pictures | `characters/`: the list, the pictures in `web/`, and smaller copies for older phones in `small/`. The large originals (`cutouts/`) are not in the repository, because the game does not need them |
 | Where the face is, for a picture that is framed badly | `"framing"` in `data/stats.json`: picture width, height, then the face as left, top, width, height (0 to 1) |
 | Rules, number of rerolls, team-ups and what they are worth, how hard Today's fight is, rating names | `js/rules.js` |
 | Words in the video and under the post: opening lines, captions, hashtags | `js/lines.js` |

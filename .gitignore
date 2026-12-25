@@ -2,3 +2,8 @@
 __pycache__/
 *.pyc
 public/
+.claude/
+
+# picture originals: large, and the game does not need them
+characters/cutouts/
+characters/new-pictures/
