@@ -1,12 +1,12 @@
 // What happens when the player wins. The villain is knocked out of their frame in slow motion, VICTORY lands, and then there is
 // nothing but the player's face, with confetti drifting down the edges. The team gets its moment after that.
-import { W, H, INK, BONE, YELLOW, RED } from './config.js';
+import { INK, BONE, YELLOW, RED } from './config.js';
 import { ease, lerp, clamp } from './stage.js';
 import { drawType } from './type.js';
 import { pose } from './roster.js';
 import { sfx, haptic } from './audio.js';
 import { music } from './music.js';
-import { rnd, quietly, glow, shatter, flyPieces, drawPieces } from './fx.js';
+import { quietly, glow, shatter, flyPieces, drawPieces } from './fx.js';
 import { FOE, LINEUP, foeAt } from './hud.js';
 import { Ending, SLAM, CAP } from './ending.js';
 import * as art from './art.js';

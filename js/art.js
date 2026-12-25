@@ -232,7 +232,7 @@ export function white(c) {
   return c.sprites.white || (c.sprites.white = sheet(c.cut.width, c.cut.height, (g) => { g.drawImage(c.cut, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.cut.width, c.cut.height); }));
 }
 
-/** Name strip that doubles as the villain's health bar in the finale. */
+/** The strip with a villain's name on it. */
 export function nameBar(g, c, x, y, w, h, { hp = 1, ghost = 1, k = 1 } = {}) {
   g.save();
   g.translate(x + w / 2, y + h / 2); g.scale(k, k); g.translate(-w / 2, -h / 2);

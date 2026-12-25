@@ -24,7 +24,7 @@ const AGAIN = [['CAN I BEAT {villain}?', 'ATTEMPT {try}'], ['I WANT REVENGE', 'A
 /** Today's fight, the one where everybody gets the same villain and the same heroes. */
 const DAILY = [['TODAY\'S FIGHT', 'SAME HEROES FOR EVERYONE'], ['TODAY IT\'S {villain}', 'SAME HEROES FOR EVERYONE']];
 
-/** The last thing they see, on the strip under VICTORY or DEFEATED. */
+/** The last thing they see, on the line of words below the player's face. */
 const ENDS = {
   win: ['WHO SHOULD I FIGHT NEXT?', 'CAN YOU BEAT MY {power}?', 'WHO WAS THE REAL MVP?', 'RATE THIS TEAM 1 TO 10', 'COULD YOU BEAT {villain}?'],
   close: ['WAS THAT LUCK OR SKILL?', 'WHO SHOULD I FIGHT NEXT?', 'CAN YOU BEAT MY {power}?'],

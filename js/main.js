@@ -463,11 +463,17 @@ function backToSet() { $('clip').pause(); $('clip').removeAttribute('src'); $('c
 /** Stop the clock, the game and the film together, so nothing happens off camera. */
 function hold() { if (take) take.pause(); stage.stop(); music.hold(true); $('pause').hidden = false; }
 
+/** Nobody is looking and nothing is being filmed: let go of the camera and the microphone. An open microphone makes a Mac turn every other sound down. */
+const REST = 30000; let resting = 0, rested = false;
+function letGo() { if (!document.hidden || take) return; audio.rest(); if (!camera.stream) return; rested = true; camera.stop(); audio.mic(null); }
+
 function away() {
-  music.hold(document.hidden);
-  if (document.hidden) { if (take) { take.pause(); stage.stop(); } return; }
+  music.hold(document.hidden); clearTimeout(resting);
+  if (document.hidden) { if (take) { take.pause(); stage.stop(); } else resting = setTimeout(letGo, REST); return; }
   audio.unlock();
-  const screen = body.dataset.screen;
+  const screen = body.dataset.screen, back = rested; rested = false;
+  if (back && screen === 'check' && !noCam) openCamera();
+  else if (back && screen === 'play') camera.start().then((ok) => { if (ok) audio.mic(voice === false ? null : camera.stream, true); });
   if (screen === 'play' && ((take && take.paused) || (camera.on && !camera.alive))) hold();
   else if (screen === 'play' || screen === 'check') stage.start();
 }

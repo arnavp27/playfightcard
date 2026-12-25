@@ -51,21 +51,6 @@ export function bolt(g, x0, y0, x1, y1, { color = '#fff', w = 8, seed = 0, jag =
   for (let i = 0; i < forks; i++) { const [x, y] = pts[3 + i * 2], q = Math.atan2(dy, dx) + (hash(seed, 40 + i) - 0.5) * 2.2, d = len * (0.18 + hash(seed, 60 + i) * 0.2); bolt(g, x, y, x + Math.cos(q) * d, y + Math.sin(q) * d, { color, w: w * 0.5, seed: seed + 3 + i, jag, forks: 0 }); }
 }
 
-/** Comic-book lines rushing in from the edges. They stop short of the middle. */
-export function focus(g, t, a, { cx = 350, cy = 640, rx = 330, ry = 500, dark = INK, light = '#FFFFFF' } = {}) {
-  const n = 64, step = Math.floor(t * 24);
-  for (const [color, off] of [[dark, 0], [light, 0.5]]) {
-    g.globalAlpha = a * (off ? 0.85 : 0.7); g.fillStyle = color; g.beginPath();
-    for (let i = 0; i < n; i++) {
-      const j = hash(i + step * 7.3, off), ang = ((i + off + j * 0.6) / n) * TAU, wide = 0.006 + j * 0.02, reach = lerp(1.35, 0.98, a) + j * 0.35;
-      g.moveTo(cx + Math.cos(ang) * rx * reach, cy + Math.sin(ang) * ry * reach);
-      g.lineTo(cx + Math.cos(ang - wide) * 1500, cy + Math.sin(ang - wide) * 1500); g.lineTo(cx + Math.cos(ang + wide) * 1500, cy + Math.sin(ang + wide) * 1500);
-    }
-    g.fill();
-  }
-  g.globalAlpha = 1;
-}
-
 // ---- things that fly --------------------------------------------------------------------------
 
 /** Sparks, flashes, shock rings and puffs of dust. */
@@ -310,83 +295,3 @@ export function strike(g, kind, p, t, { x, y, r = 360, color }) {
 /** The same style, standing still behind its villain. */
 export const scenery = (g, kind, t, o) => strike(g, kind, HOLD[kind], t, o);
 
-// ---- the end of a card, one way for each style ------------------------------------------------------------
-
-const ENDS = { fire: 'burn', shock: 'glitch', claw: 'slice', cosmic: 'swallow', magic: 'poof', shadow: 'melt', goo: 'melt', smash: 'shatter', metal: 'crush', dust: 'dust', water: 'wash' };
-
-/** cv: the picture of the card, drawn at x, y. to: where the villain is. Returns something to draw with p from 0 to 1. */
-export function wreck(kind, cv, x, y, { color, to, sparks }) {
-  const w = cv.width, h = cv.height, cx = x + w / 2, cy = y + h / 2, seed = rnd(0, 99), how = ENDS[kind];
-  let said = false; const first = (fn) => { if (!said) { said = true; fn(); } };
-  const cols = 9, rows = 12, cw = w / cols, ch = h / rows;
-
-  if (how === 'dust') return (g, p) => {
-    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-      const n = hash(i + seed, j), q = clamp((p - (1 - i / cols) * 0.42 - n * 0.16) / 0.44);
-      if (q <= 0) { g.drawImage(cv, i * cw, j * ch, cw, ch, x + i * cw, y + j * ch, cw + 0.6, ch + 0.6); continue; }
-      if (q >= 1) continue;
-      const s = cw * (1 - q) * 0.9; g.globalAlpha = 1 - q; g.fillStyle = n > 0.55 ? color : n > 0.25 ? '#8D857C' : '#4E4842';
-      g.fillRect(x + i * cw + q * (70 + n * 230), y + j * ch - q * (30 + n * 120) + Math.sin(q * 7 + n * 9) * 12, s, s);
-    }
-    g.globalAlpha = 1;
-  };
-
-  if (how === 'burn') return (g, p) => {
-    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-      const n = hash(i + seed, j), q = (p - (1 - (j + 1) / rows) * 0.5 - n * 0.16) / 0.15, px = x + i * cw, py = y + j * ch;
-      if (q < 1) g.drawImage(cv, i * cw, j * ch, cw, ch, px, py, cw + 0.6, ch + 0.6);
-      if (q > 0 && q < 1) { g.globalAlpha = 0.35 + q * 0.65; g.fillStyle = q > 0.7 ? '#2A1712' : q > 0.35 ? color : '#FFE7A0'; g.fillRect(px, py, cw + 0.6, ch + 0.6); g.globalAlpha = 1; }
-      else if (q >= 1 && q < 3.4 && n > 0.5) { const a = (q - 1) / 2.4; g.globalAlpha = 1 - a; g.fillStyle = n > 0.75 ? color : '#3A322D'; g.fillRect(px + Math.sin(a * 8 + n * 20) * 12, py - a * 130, cw * 0.5 * (1 - a * 0.5), ch * 0.35); g.globalAlpha = 1; }
-    }
-    if (Math.random() < 0.5 && p < 0.7) sparks.burst(x + rnd(0, w), y + h * (1 - p * 1.3), 1, { colors: ['#FFD36B', color], g: -300, power: 0.25, life: 0.9, w: 5 });
-  };
-
-  if (how === 'glitch') return (g, p, t) => {
-    if (p > 0.74) return;
-    if (p > 0.5) { const q = (p - 0.5) / 0.24; g.fillStyle = q > 0.55 ? '#fff' : color; const a = w * (1.35 * (1 - q)), b = Math.max(2, h * Math.pow(1 - q, 5)); g.fillRect(cx - a / 2, cy - b / 2, a, b); first(() => sparks.burst(cx, cy, 16, { colors: [color, '#fff'], power: 0.8, life: 0.5 })); return; }
-    const step = Math.floor(t * 22), bad = p / 0.5;
-    for (let i = 0; i < 9; i++) { const sy = (i / 9) * h, sh = h / 9, off = (hash(i + seed, step) - 0.5) * 70 * bad; g.drawImage(cv, 0, sy, w, sh, x + off, y + sy, w, sh + 0.6); if (hash(i, step + 5) < bad * 0.55) { g.globalAlpha = 0.6; g.fillStyle = i % 3 ? color : '#fff'; g.fillRect(x + off - 10, y + sy + sh * 0.3, w * (0.4 + hash(i, step + 8)), sh * 0.34); g.globalAlpha = 1; } }
-    if (hash(step) < 0.5) bolt(g, x + hash(step, 1) * w, y, x + hash(step, 2) * w, y + h, { color, w: 5, seed: step, forks: 1 });
-  };
-
-  if (how === 'slice') {
-    const parts = [[[0, 0], [w, 0], [w, h * 0.2], [0, h * 0.44]], [[0, h * 0.44], [w, h * 0.2], [w, h * 0.56], [0, h * 0.8]], [[0, h * 0.8], [w, h * 0.56], [w, h], [0, h]]];
-    const go = [[52, -70, 0.55], [-66, 0, -0.7], [30, 60, 0.45]];
-    return (g, p) => {
-      const q = clamp((p - 0.14) / 0.86);
-      parts.forEach((pts, i) => { const [dx, dy, r] = go[i], my = (pts[0][1] + pts[2][1]) / 2; g.save(); g.globalAlpha = clamp((1 - q) * 4); g.translate(cx + dx * ease.out(q), y + my + dy * q + 900 * q * q); g.rotate(r * q); g.translate(-w / 2, -my); trace(g, pts); g.clip(); g.drawImage(cv, 0, 0); g.restore(); });
-      if (p < 0.3) { g.globalAlpha = clamp((0.3 - p) * 8); g.lineCap = 'round'; for (const a of [0.44, 0.8]) for (const [c, lw] of [[color, 13], ['#fff', 5]]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(x + w + 26, y + h * (a - 0.24) - 14); g.lineTo(x - 26, y + h * a + 14); g.stroke(); } g.globalAlpha = 1; g.lineCap = 'butt'; }
-    };
-  }
-
-  if (how === 'swallow') return (g, p) => {
-    for (let i = 5; i >= 0; i--) { const q = clamp(p - i * 0.03), e = ease.in(q), a = e * 4.4, dx = cx - to.x, dy = cy - to.y, k = 1 - e, px = to.x + (dx * Math.cos(a) - dy * Math.sin(a)) * k, py = to.y + (dx * Math.sin(a) + dy * Math.cos(a)) * k; if (k < 0.02) continue; g.save(); g.globalAlpha = i ? 0.22 : 1; g.translate(px, py); g.rotate(a * 2.2); g.scale(k * (1 + e * 0.5), k * (1 - e * 0.4)); g.drawImage(cv, -w / 2, -h / 2); g.restore(); }
-    if (p > 0.94) first(() => sparks.flare(to.x, to.y, 130, color, 0.25));
-  };
-
-  if (how === 'poof') return (g, p) => {
-    if (p < 0.5) { const q = p / 0.5, s = Math.cos(q * q * 22); g.save(); g.translate(cx, cy - ease.out(q) * 16); g.scale(s, 1 + q * 0.08); g.drawImage(cv, -w / 2, -h / 2); g.globalAlpha = q * 0.75; g.fillStyle = color; g.fillRect(-w / 2, -h / 2, w, h); g.restore(); return; }
-    first(() => { for (let i = 0; i < 9; i++) sparks.puff(cx + rnd(-46, 46), cy + rnd(-56, 56), rnd(26, 58), i % 2 ? color : BONE, rnd(0.5, 0.9), rnd(-60, 60), rnd(-120, -20)); sparks.burst(cx, cy, 18, { colors: [color, '#fff'], power: 0.7, g: 200, life: 0.7 }); });
-  };
-
-  if (how === 'melt') return (g, p, t) => {
-    const q = clamp((p - 0.34) / 0.66), cover = clamp(p / 0.34), top = y + q * q * h * 1.15;
-    if (q === 0) g.drawImage(cv, x, y);
-    if (q >= 0.98) return;
-    g.save(); g.beginPath(); g.rect(x - 14, y - 10, w + 28, h + 260); g.clip(); g.beginPath(); g.moveTo(x - 6, top);
-    for (let i = 0; i <= 6; i++) g.lineTo(x - 6 + (i / 6) * (w + 12), top + (q ? Math.sin(i * 1.9 + t * 6) * 9 : 0));
-    const low = y + cover * h; for (let i = 6; i >= 0; i--) { const a = x - 6 + (i / 6) * (w + 12), d = low + (q ? 90 * q * hash(i + seed, 2) + q * 40 : (hash(i + seed, 3) - 0.3) * 46 * (1 - cover * 0.6)); g.quadraticCurveTo(a + w / 12, d - 16, a, d); }
-    g.closePath(); g.fillStyle = '#0B0A0C'; g.globalAlpha = clamp((1 - q) * 5); g.fill(); g.strokeStyle = color; g.lineWidth = 4; g.stroke(); g.restore();
-  };
-
-  if (how === 'crush') return (g, p) => {
-    const n = 4, q = clamp(p / 0.56) * n, i = Math.min(n - 1, Math.floor(q)), f = ease.out(clamp((q - i) * 2.2)), size = lerp([1, 0.74, 0.52, 0.36][i], [0.74, 0.52, 0.36, 0.26][i], f), tilt = lerp([0, 0.2, -0.3, 0.5][i], [0.2, -0.3, 0.5, 1.1][i], f), d = clamp((p - 0.6) / 0.4);
-    g.save(); g.translate(cx, cy + 1300 * d * d); g.rotate(tilt + d * 6); g.transform(1, 0.35 * (1 - size) * (i % 2 ? 1 : -1), 0.3 * (1 - size), 1, 0, 0); g.scale(size * (i % 2 ? 0.86 : 1.1), size * (i % 2 ? 1.1 : 0.86)); g.drawImage(cv, -w / 2, -h / 2);
-    if (i || f > 0.3) { g.globalAlpha = 0.5; g.strokeStyle = INK; g.lineWidth = 5; g.beginPath(); for (let k = 0; k < 4 + i * 2; k++) { g.moveTo((hash(k + seed, 1) - 0.5) * w, (hash(k + seed, 2) - 0.5) * h); g.lineTo((hash(k + seed, 3) - 0.5) * w, (hash(k + seed, 4) - 0.5) * h); } g.stroke(); } g.restore();
-  };
-
-  if (how === 'wash') { const dir = cx < 360 ? 1 : -1; return (g, p) => { const q = ease.in(p); g.save(); g.globalAlpha = clamp((1 - p) * 5); g.translate(cx + dir * 720 * q, cy + Math.sin(p * 9 + seed) * 30 + 330 * q); g.rotate(dir * q * 5); g.drawImage(cv, -w / 2, -h / 2); g.restore(); if (Math.random() < 0.7) sparks.burst(cx + dir * 720 * q, cy + 330 * q + 60, 2, { colors: ['#fff', color], power: 0.5, life: 0.6 }); }; }
-
-  let list = shatter(cv, { x, y }, w * rnd(0.3, 0.7), h * rnd(0.3, 0.6), { spokes: 8, rings: [34, 240], speed: [260, 820], lift: 300 }), last = null;
-  return (g, p, t) => { if (last != null) list = flyPieces(list, clamp(t - last, 0, 0.05)); last = t; drawPieces(g, list); };
-}

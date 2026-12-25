@@ -1,11 +1,10 @@
-// A signature move for every hero: what flies, what happens when it lands, and the word that goes with it.
+// A signature move for every hero: what flies, what happens when it lands, and how they show off.
 // Which hero does what is "sig" and "glow" in data/stats.json.
 import { INK, BONE } from './config.js';
 import { ease, lerp, clamp } from './stage.js';
 import { hash, glow, halo, put, bolt, strike } from './fx.js';
 
 const TAU = Math.PI * 2;
-export const WORD = { beam: 'ZWOOM', shield: 'CLANG', thunder: 'KRAKOOM', smash: 'SMASH', guns: 'BLAM BLAM', arrow: 'THUNK', gust: 'FWOOSH', metal: 'WHAM', hex: 'FZZZT', blur: 'ZOOM', shrink: 'POP', web: 'THWIP', claw: 'SNIKT', sonic: 'WUB', blade: 'SHING', spell: 'WHOMM', cosmic: 'FWOOM', boom: 'KABOOM', wood: 'CREEAK', psychic: 'MMMM', rings: 'CHING', moon: 'SWISH', stretch: 'BOING', fire: 'WHOOSH', force: 'VOOM', bamf: 'BAMF', cards: 'FLICK', ice: 'CRACK' };
 
 // ---- shapes ------------------------------------------------------------------------------
 

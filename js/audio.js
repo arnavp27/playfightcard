@@ -78,6 +78,9 @@ export const audio = {
   /** Is the sound clock moving? A stuck one (a phone call, an odd microphone) keeps the recorder from saving anything. */
   async alive(ms) { if (!ctx) return false; const t = ctx.currentTime; await new Promise((ok) => { setTimeout(ok, ms); }); return !!ctx && ctx.currentTime > t; },
 
+  /** Sound off for as long as nobody is here. The next unlock() brings it back. */
+  rest() { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); },
+
   mute(v) { muted = v; if (game) { game.gain.setTargetAtTime(v ? 0 : 0.8, ctx.currentTime, 0.02); score.gain.setTargetAtTime(v || !tune ? 0 : LOUD, ctx.currentTime, 0.02); } },
 
   /** The soundtrack on its own, for people who want to add their own song later. */
@@ -277,8 +280,6 @@ export const sfx = {
   /** The needle leaves the record. */
   scratch() { if (!on()) return; const t = now(); noise(t, 0.13, 2.4, { f0: 700, f1: 3400, q: 2.2, a: 0.02 }); noise(t + 0.14, 0.2, 2.6, { f0: 3400, f1: 260, q: 2.2, a: 0.01 }); tone(t + 0.02, 180, 620, 0.1, 0.24, 'sawtooth', { lp: 1800 }); tone(t + 0.14, 620, 90, 0.2, 0.28, 'sawtooth', { lp: 1600 }); },
   ooh() { if (!on()) return; const t = now(); crowd(t, 1.3, 0.6, true); for (const f of [659, 988, 1319]) tone(t + 0.04, f, f, 0.7, 0.12, 'triangle'); },
-  /** An attack that goes wrong. */
-  fizzle() { if (!on()) return; const t = now(); noise(t, 0.3, 3, { type: 'lowpass', f0: 1500, f1: 200, q: 1.2 }); tone(t, 330, 100, 0.34, 0.7, 'sawtooth', { lp: 900 }); },
   // A villain arrives.
   powerdown() { if (!on()) return; const t = now(); noise(t, 0.04, 0.5, { type: 'highpass', f0: 2600, q: 0.5 }); tone(t, 420, 26, 0.75, 0.34, 'sawtooth', { lp: 1000 }); thud(t + 0.02, 130, 38, 0.34, 0.5); },
   /** Their half of the screen slams up. */
@@ -286,7 +287,6 @@ export const sfx = {
   drone(d) { if (!on()) return; const t = now(); for (const f of [55, 55.6, 82.4]) tone(t, f, f * 1.04, 0.05, 0.13, 'sawtooth', { a: d, lp: 420 }); noise(t, 0.03, 0.2, { f0: 160, f1: 3600, q: 1.2, a: d }); },
   /** One blow in a villain's own style. v: how loud. */
   strike(kind, v = 1) { if (!on()) return; const t = now(); (STYLE[kind] || STYLE.smash)(t, v); },
-  tack(p) { if (!on()) return; const t = now(); thud(t, 150 + p * 70, 56, 0.1, 0.36); noise(t, 0.022, 0.2, { f0: 2600 + p * 900, q: 1 }); },
 
   // The big finish, in the order it plays.
   /** The best hero cuts in. */
@@ -298,8 +298,6 @@ export const sfx = {
     for (const f of [2637, 3520, 4699]) tone(t + 0.07, f, f * 0.996, 0.55, 0.045, 'triangle');
     for (const [i, d] of [0.34, 0.46, 0.58, 0.68, 0.76].entries()) thud(t + d, 120 + i * 14, 62, 0.1, 0.24 + i * 0.05);
   },
-  /** Winding up. d: seconds until it lands. */
-  charge(d) { if (!on()) return; const t = now(); noise(t, 0.03, 0.3, { f0: 180, f1: 5600, q: 1.1, a: d }); for (const f of [70, 105.5]) tone(t, f, f * 8.5, 0.03, 0.15, 'sawtooth', { a: d, lp: 1900 }); },
   /** The punch that ends it: the hit, the glass, and somebody leaving quickly. */
   knockout() {
     if (!on()) return;
@@ -309,7 +307,6 @@ export const sfx = {
     for (let i = 0; i < 16; i++) { const f = 2100 + Math.random() * 5200; tone(t + 0.03 + Math.random() * 0.45, f, f * 0.985, 0.04 + Math.random() * 0.14, 0.03 + Math.random() * 0.03, 'triangle'); }
     tone(t + 0.15, 420, 2300, 0.05, 0.15, 'sine', { a: 0.05, hold: 0.52 });
   },
-  ding() { if (!on()) return; const t = now(); for (const [f, v] of [[2093, 0.13], [3136, 0.09], [4186, 0.07], [6272, 0.035]]) tone(t, f, f, 0.95, v); },
   /** One letter of the word lands. They climb. */
   letter(i) {
     if (!on()) return;
@@ -327,9 +324,6 @@ export const sfx = {
     }
     for (const d of [0, 0.23, 0.46]) for (const f of [466, 554, 698]) tone(t + 2.1 + d, f, f * 0.985, d > 0.4 ? 0.3 : 0.05, 0.075, 'sawtooth', { a: 0.012, hold: d > 0.4 ? 0.42 : 0.1, lp: 3200 });
   },
-  /** The best hero bursts up. */
-  hero() { if (!on()) return; const t = now(); noise(t, 0.22, 0.34, { f0: 420, f1: 4800, q: 0.8, a: 0.09 }); thud(t + 0.1, 180, 44, 0.4, 0.8); noise(t + 0.1, 0.8, 0.16, { type: 'highpass', f0: 6000, f1: 4200, q: 0.4 }); for (const [i, f] of [784, 988, 1175, 1568, 1976].entries()) tone(t + 0.12 + i * 0.045, f, f, 0.3, 0.09, 'triangle'); },
-  firework(v = 1) { if (!on()) return; const t = now(); thud(t, 150, 52, 0.2, 0.3 * v); noise(t, 0.2, 0.24 * v, { f0: 1600, f1: 240, q: 0.5 }); for (let i = 0; i < 9; i++) noise(t + 0.16 + Math.random() * 0.75, 0.012, 0.08 * v, { f0: 3500 + Math.random() * 4500, q: 2 }); },
   // The end, one hero after the other. Quiet, so there is time to listen.
   /** The one thing the villain does. A snap of the fingers, or something like it. */
   sign(kind) {
@@ -354,38 +348,6 @@ export const sfx = {
   /** Their own tune once more, slowly and from far away. */
   farewell(id) { if (!on()) return; const t = now(), { notes } = tuneOf(id); notes.forEach((f, i) => tone(t + i * 0.26, f, f, 0.7, 0.085, 'sine', { a: 0.02 })); },
   // The big defeat, in the order it plays.
-  /** Their health bar filling back up. */
-  heal() { if (!on()) return; const t = now(); for (let i = 0; i < 7; i++) tone(t + i * 0.04, 330 * Math.pow(1.122, i), 330 * Math.pow(1.122, i), 0.06, 0.22, 'square', { lp: 2600 }); },
-  lunge() { if (!on()) return; const t = now(); noise(t, 0.04, 0.42, { f0: 260, f1: 4200, q: 0.9, a: 0.24 }); for (const f of [62, 93.5]) tone(t, f, f * 3.4, 0.04, 0.24, 'sawtooth', { a: 0.22, lp: 900 }); },
-  /** Straight through the screen. */
-  crash() {
-    if (!on()) return;
-    const t = now();
-    noise(t, 0.03, 0.62, { type: 'highpass', f0: 1700, q: 0.4 }); thud(t, 200, 28, 0.95, 0.8, 1); thud(t + 0.09, 120, 27, 0.8, 0.5); noise(t, 0.7, 0.45, { type: 'lowpass', f0: 5200, f1: 90, q: 0.5 });
-    noise(t + 0.02, 0.9, 0.3, { type: 'highpass', f0: 5200, f1: 7600, q: 0.5 });
-    for (let i = 0; i < 26; i++) { const f = any(2300, 8200); tone(t + 0.02 + Math.random() * 0.9, f, f * 0.985, any(0.04, 0.2), any(0.025, 0.06), 'triangle'); }
-  },
-  /** One letter of the sign comes down. It is heavy. */
-  clank(i) { if (!on()) return; const t = now(), f = [196, 185, 175, 165, 156, 147, 139, 123][i % 8]; thud(t, 124, 34, 0.34, 1, 1); clang(t, f, 0.7, 0.24); noise(t, 0.06, 0.7, { type: 'lowpass', f0: 2600, f1: 300, q: 0.6 }); },
-  /** high: 1 for a big man, more for a higher voice. */
-  laugh(high = 1) {
-    if (!on()) return;
-    const t = now();
-    for (let i = 0; i < 6; i++) {
-      const at = t + i * 0.152, f = 128 * high * (1.06 - i * 0.045), g = shape(at + 0.02, 0.012, 0.05, 0.06, 0.62 - i * 0.05), o = ctx.createOscillator(), o2 = ctx.createOscillator();
-      noise(at, 0.035, 0.12, { f0: 1500 * Math.sqrt(high), q: 0.7 });
-      for (const [k, d] of [[o, 0], [o2, 14]]) { k.type = 'sawtooth'; k.detune.value = d; k.frequency.setValueAtTime(f * 1.12, at); k.frequency.exponentialRampToValueAtTime(f * 0.86, at + 0.14); }
-      for (const [c, v, q] of [[760, 1, 7], [1180, 0.75, 8], [2600, 0.32, 9]]) { const b = ctx.createBiquadFilter(), a = ctx.createGain(); b.type = 'bandpass'; b.frequency.value = c * Math.pow(high, 0.28); b.Q.value = q; a.gain.value = v * 1.5; o.connect(b); o2.connect(b); b.connect(a); a.connect(g); }
-      for (const k of [o, o2]) { k.start(at); k.stop(at + 0.18); }
-    }
-  },
-  spot() { if (!on()) return; const t = now(); noise(t, 0.03, 1.1, { type: 'highpass', f0: 1500, q: 0.6 }); thud(t, 210, 60, 0.16, 0.95, 1); tone(t + 0.03, 118, 118, 0.3, 0.09, 'sawtooth', { lp: 700, hold: 0.1 }); },
-  drum(d) { if (!on()) return; const t = now(), n = Math.round(d / 0.045); for (let i = 0; i < n; i++) { const v = 0.1 + 0.26 * (i / n); noise(t + i * 0.045, 0.05, v * 2.4, { f0: i % 2 ? 1500 : 1900, q: 0.7 }); if (i % 2 === 0) tone(t + i * 0.045, 168, 150, 0.05, v * 0.7); } },
-  stamp() { if (!on()) return; const t = now(); thud(t, 180, 34, 0.42, 1.3, 1); thud(t + 0.03, 110, 40, 0.3, 0.7); noise(t, 0.08, 1.3, { type: 'lowpass', f0: 3400, f1: 500, q: 0.6 }); clang(t, 131, 0.4, 0.08); },
-  toss() { if (!on()) return; noise(now(), 0.12, 0.55, { f0: 700, f1: 2400, q: 1.1, a: 0.16 }); },
-  splat() { if (!on()) return; const t = now(); noise(t, 0.14, 2.2, { type: 'lowpass', f0: 2600, f1: 240, q: 1 }); noise(t + 0.03, 0.18, 1.8, { f0: 640, f1: 150, q: 4 }); thud(t, 230, 58, 0.16, 0.7); },
-  creak() { if (!on()) return; const t = now(); clang(t, 620, 0.5, 0.2); for (let i = 0; i < 3; i++) { const f = [520, 430, 470][i]; tone(t + 0.16 + i * 0.42, f, f * (i % 2 ? 1.3 : 0.76), 0.05, 0.2, 'sawtooth', { a: 0.08, hold: 0.14, lp: 1500 }); } },
-  boo() { if (!on()) return; const t = now(); for (const [f, v] of [[300, 1], [420, 0.8], [760, 0.4]]) noise(t, 1.4, 0.8 * v, { f0: f * 1.15, f1: f * 0.72, q: 3, a: 0.3, hold: 0.7 }); for (let i = 0; i < 7; i++) { const f = any(120, 230); tone(t + Math.random() * 0.4, f, f * 0.8, 0.5, 0.045, 'sawtooth', { a: 0.25, hold: 0.9, lp: 520 }); } },
   lose() {
     if (!on()) return;
     const t = now();
