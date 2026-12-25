@@ -35,13 +35,14 @@ Open the address it prints on a phone on the same Wi-Fi. The phone warns once ab
 
 ## Put it online
 
-    python3 tools/publish.py
+The game is at https://playfightcard.pages.dev, hosted by Cloudflare Pages. Every change on the `main` branch at GitHub goes online by itself:
 
-This makes `public/playfightcard`: only what the game needs, without the tools, this file or the git history. It also fills in the address, which goes into the caption under each post and into the preview other apps show for the link, and packs the same files into one zip. Nothing is uploaded by the script. Phones that cannot read AVIF get the smaller pictures in `characters/small`.
+    git add -A && git commit -m "What changed"
+    git push
 
-To publish, go to **Workers & Pages** in the Cloudflare dashboard, then **Create application**, **Get started**, **Drag and drop your files**. Name the project `playfightcard` and drag the folder in. After a change, run the script again, open the project there, choose **Create deployment** and drag the folder in again.
+Cloudflare runs `python3 tools/publish.py` and shows what that makes in `public/playfightcard`: only what the game needs, without the tools, this file or the git history. The script also fills in the address, which goes into the caption under each post and into the preview other apps show for the link. If something is missing it stops, and the version that is online stays.
 
-The address and whether search engines may list the page are at the top of `tools/publish.py`. If the address changes, change it there and run the script again.
+Run the script yourself to look at the result first. The address and whether search engines may list the page are at the top of it. How it went is under **Deployments** in the Cloudflare project, and as a tick or a cross next to the commit on GitHub.
 
 ## Change things
 

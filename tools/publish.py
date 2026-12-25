@@ -3,10 +3,10 @@
 
     python3 tools/publish.py
 
-It ends up in public/, as a folder and as one zip file, ready to be dragged into Cloudflare Pages. Nothing is uploaded by this script.
-Run it again after every change, then upload the folder again.
+Cloudflare Pages runs this after every change on the main branch and puts public/playfightcard online.
+If something is wrong it stops, and the version that is online stays. Run it yourself to look at the result first.
 """
-import html, json, re, sys, zipfile
+import html, json, re, sys
 from pathlib import Path
 
 SITE = 'playfightcard.pages.dev'   # the address. With a domain of your own, put that here
@@ -15,10 +15,9 @@ TITLE = 'Fight Card'
 ABOUT = 'Film yourself rolling 7 random heroes against 1 villain. Free, nothing to install, and your video stays on your phone.'
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / 'public' / SITE.split('.')[0]
+OUT = ROOT / 'public' / 'playfightcard'                               # Cloudflare looks for it here
 WANTED = ['index.html', 'manifest.webmanifest', 'css', 'js', 'data', 'icons', 'characters/characters.json', 'characters/web', 'characters/small']
-MOST_FILES, MOST_BYTES = 1000, 25 * 1024 * 1024                       # what Cloudflare takes when a folder is dragged in
-PRIVATE = re.compile(rb'/Users/|file://|localhost:\\d|BEGIN [A-Z ]*PRIVATE KEY')
+PRIVATE = re.compile(rb'/Users/|file://|localhost:\d|BEGIN [A-Z ]*PRIVATE KEY')
 
 
 def page(text):
@@ -73,9 +72,6 @@ def main():
     plain = [i for i in known if f'characters/small/{i}.webp' not in files]
     if plain:
         print('Phones that cannot read AVIF will not see: ' + ', '.join(sorted(plain)))
-    big = max(files, key=lambda n: len(files[n]))
-    if len(files) > MOST_FILES or len(files[big]) > MOST_BYTES:
-        sys.exit(f'Too much for a drag-and-drop upload: {len(files)} files, {big} is {len(files[big]) / 1e6:.1f} MB.')
 
     changed = 0
     for name, data in files.items():
@@ -89,13 +85,8 @@ def main():
             f.unlink()
         elif f.is_dir() and not any(f.iterdir()):
             f.rmdir()
-    pack = OUT.with_suffix('.zip')
-    with zipfile.ZipFile(pack, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-        for name in sorted(files):
-            z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), files[name], zipfile.ZIP_DEFLATED, 9)
     print(f'{OUT.relative_to(ROOT)}: {len(files)} files, {sum(map(len, files.values())) / 1e6:.1f} MB, {changed} new or changed.')
-    print(f'{pack.relative_to(ROOT)}: the same in one file, {pack.stat().st_size / 1e6:.1f} MB.')
-    print(f'Drag either one into Cloudflare Pages. The game will be at https://{SITE}/' + ('' if LISTED else '  (search engines are told not to list it)'))
+    print(f'Made for https://{SITE}/' + ('' if LISTED else '  (search engines are told not to list it)'))
 
 
 if __name__ == '__main__':
