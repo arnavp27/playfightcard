@@ -81,9 +81,9 @@ The folder is a git repository. To see what is saved:
 
     git log --oneline
 
-To look at an older version, use its number from that list. `git switch main` brings the newest one back.
+To look at an older version, put its number from that list in place of `NUMBER`. `git switch main` brings the newest one back.
 
-    git switch --detach 800cadf
+    git switch --detach NUMBER
 
 To save the changes you have made since:
 
