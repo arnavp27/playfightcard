@@ -1,6 +1,8 @@
 # Fight Card
 
-A phone game you film yourself playing. The front camera fills the screen, the game is drawn on top, and at the end you share or save the finished vertical video. "Fight Card" is a working title.
+A phone game you film yourself playing. The front camera fills the screen, the game is drawn on top, and at the end you share or save the finished vertical video.
+
+**Play it: https://playfightcard.pages.dev**
 
 Two games:
 
@@ -37,7 +39,7 @@ Open the address it prints on a phone on the same Wi-Fi. The phone warns once ab
 
 This makes `public/playfightcard`: only what the game needs, without the original pictures, the tools, this file or the git history. It also fills in the address, which goes into the caption under each post and into the preview other apps show for the link, and packs the same files into one zip. Nothing is uploaded by the script. Phones that cannot read AVIF get the smaller pictures in `characters/small`.
 
-To publish, go to **Workers & Pages** in the Cloudflare dashboard, then **Create application**, **Get started**, **Drag and drop your files**. Name the project `playfightcard` and drag the folder in. After a change, run the script again and drag the folder in as a new deployment.
+To publish, go to **Workers & Pages** in the Cloudflare dashboard, then **Create application**, **Get started**, **Drag and drop your files**. Name the project `playfightcard` and drag the folder in. After a change, run the script again, open the project there, choose **Create deployment** and drag the folder in again.
 
 The address and whether search engines may list the page are at the top of `tools/publish.py`. If the address changes, change it there and run the script again.
 
@@ -75,7 +77,7 @@ In `data/stats.json`, a hero's `sig` picks their power (the list is `HIT` in `js
 
 ## Go back to an older version
 
-The folder is a git repository. It only lives on this Mac. To see what is saved:
+The folder is a git repository. To see what is saved:
 
     git log --oneline
 
@@ -96,4 +98,4 @@ To save the changes you have made since:
 - Win chance is worked out live by playing the rest of the fight a few hundred times with the player's cards. It is never shown as nothing or as certain (`<3%` and `>97%` are the ends), so the ending stays open until the bell.
 - There is music from the first tap, so you can hear that the sound works before you film.
 - Phones and browsers keep old copies of the scripts. After changing code, reload with Option+Cmd+R in Safari or Shift+Cmd+R in Chrome and Brave, or close the tab on a phone and open it again.
-- Unofficial fan project, not connected to Marvel or Disney. The character pictures belong to their owners, so check the rights before putting this online.
+- Unofficial fan project, not connected to Marvel or Disney. The character pictures belong to their owners, and nothing here gives you the right to use them.
