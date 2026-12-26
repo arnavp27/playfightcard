@@ -6,6 +6,12 @@ const ua = navigator.userAgent;
 /** The app whose built-in browser we are in, if any. These usually block the camera and saving. */
 export const inApp = /Instagram/i.test(ua) ? 'Instagram' : /TikTok|musical_ly|Bytedance|BytedanceWebview/i.test(ua) ? 'TikTok' : /FBAN|FBAV/i.test(ua) ? 'Facebook' : /Snapchat/i.test(ua) ? 'Snapchat' : /Twitter/i.test(ua) ? 'X' : '';
 
+// What we ask the phone for. A picture that lies on its side is only used in part, so there we ask for more of it.
+const wish = () => { const big = innerWidth > innerHeight; return { video: { facingMode: 'user', width: { ideal: big ? 1920 : 1280 }, height: { ideal: big ? 1080 : 720 }, frameRate: { ideal: 30 } }, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }; };
+
+/** Has this player answered the camera question before? 'granted', 'denied', or 'prompt' when the phone will ask. */
+const permit = async () => { try { return await navigator.permissions.query({ name: 'camera' }); } catch { return null; } };
+
 export const camera = {
   video: null, stream: null, state: 'off', mic: false, feed: null,
   frame: { x: 0, y: 0, k: 1 }, // how far the player has moved a laptop's picture, and how big they made it
@@ -20,17 +26,22 @@ export const camera = {
     if (demo) { this.feed = standIn(demo); this.state = 'on'; return true; }
     const md = navigator.mediaDevices;
     if (!md || !md.getUserMedia) { this.state = inApp ? 'inapp' : isSecureContext ? 'unsupported' : 'insecure'; return false; }
-    const big = innerWidth > innerHeight; // a picture that lies on its side is only used in part: ask for more of it
-    const video = { facingMode: 'user', width: { ideal: big ? 1920 : 1280 }, height: { ideal: big ? 1080 : 720 }, frameRate: { ideal: 30 } };
-    const sound = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    const { video, audio } = wish();
     let stream = null, why = null;
-    try { stream = await md.getUserMedia({ video, audio: sound }); }
+    try { stream = await md.getUserMedia({ video, audio }); }
     catch (e) { why = e; try { stream = await md.getUserMedia({ video }); } catch (e2) { why = e2; } }
     if (!stream) {
       const n = why && why.name;
       this.state = inApp ? 'inapp' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'missing' : n === 'NotReadableError' || n === 'AbortError' ? 'busy' : 'denied';
       return false;
     }
+    return this.use(stream);
+  },
+
+  /** Put a picture that has been allowed on screen. */
+  async use(stream) {
+    if (this.stream) this.stop();
+    session('auto');
     const v = document.createElement('video');
     v.muted = true; v.playsInline = true; v.autoplay = true;
     v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
@@ -40,6 +51,26 @@ export const camera = {
     try { await v.play(); } catch { /* starts on the next tap */ }
     this.video = v; this.stream = stream; this.mic = stream.getAudioTracks().length > 0; this.state = 'on';
     return true;
+  },
+
+  /** What the phone will say when we ask: 'granted', 'denied', 'prompt', or '' when it does not tell. */
+  async answer() { if (new URLSearchParams(location.search).has('feed')) return 'granted'; if (!navigator.mediaDevices) return 'none'; const p = await permit(); return p ? p.state : ''; },
+
+  /** Call back when the player changes their mind in the browser's own settings. */
+  async onallow(fn) { const p = await permit(); if (p) { p.onchange = () => { if (p.state === 'granted') fn(); }; this.watch = p; } },
+
+  /**
+   * Chrome's own camera button. A page may never ask again after "Never allow", but this button may:
+   * the browser draws it, so it knows that the player really tapped it. null where there is none.
+   */
+  button(got, not) {
+    if (!('HTMLUserMediaElement' in window)) return null;
+    try {
+      const b = document.createElement('usermedia'); b.setConstraints(wish());
+      b.addEventListener('stream', () => { if (b.stream) got(b.stream); });
+      for (const ev of ['error', 'cancel']) b.addEventListener(ev, () => not());
+      return b;
+    } catch { return null; }
   },
 
   /** Voice only, for the no-camera game. */

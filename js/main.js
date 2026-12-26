@@ -7,6 +7,7 @@ import { Stage, CANCELLED, clamp } from './stage.js';
 import { audio, sfx, haptic } from './audio.js';
 import { music } from './music.js';
 import { camera, inApp } from './camera.js';
+import { full } from './full.js';
 import { Take, canRecord } from './recorder.js';
 import { lineUp, settle, VillainMatch, BuildMatch } from './game.js';
 import { keep, record } from './record.js';
@@ -227,8 +228,10 @@ const rematch = () => settle(prepare('villain'), roster.find((c) => c.id === las
 
 const WHY = {
   wait: ['Tap Allow to film your reaction', 'Your phone is asking for the camera and microphone. The video never leaves this phone.', ''],
-  first: ['Your camera is the show', 'Your face goes behind the game, and your voice goes in the video.', 'TURN ON CAMERA'],
-  denied: ['The camera is switched off for this page', /iPhone|iPad/.test(navigator.userAgent) ? 'Tap the page menu in the address bar, open Website Settings, set Camera to Allow, then try again.' : 'Tap the icon left of the address, open Permissions, allow Camera, then try again.', 'TRY AGAIN'],
+  first: ['Your camera is the show', 'Your phone asks next. Choose “Allow”, not “Never allow”. The video never leaves this phone.', 'TURN ON CAMERA'],
+  closed: ['The camera is still off', 'Tap below and the question comes up again. This time choose “Allow”.', 'ASK ME AGAIN'],
+  denied: ['The camera is blocked for this page', 'It takes a few seconds to fix:', 'TRY AGAIN'],
+  chrome: ['The camera is blocked for this page', 'No problem. Tap this button and choose “Allow”.', ''],
   missing: ['No camera found', 'Plug one in, or play without it. The game still films.', 'TRY AGAIN'],
   busy: ['Another app is using the camera', 'Close it, then try again.', 'TRY AGAIN'],
   inapp: [`${inApp || 'This app'} is blocking the camera`, 'Tap the ••• menu and choose “Open in browser”. Everything works there.', 'COPY LINK'],
@@ -236,8 +239,28 @@ const WHY = {
   unsupported: ['This browser has no camera access', 'Open the page in Safari or Chrome.', 'TRY AGAIN'],
 };
 
+/** The way back in after "Never allow", in the words this browser uses. */
+const once = { get(k) { try { return sessionStorage.getItem(`fc.${k}`) || ''; } catch { return ''; } }, set(k, v) { try { if (v) sessionStorage.setItem(`fc.${k}`, v); else sessionStorage.removeItem(`fc.${k}`); return true; } catch { return false; } } };
+const STEPS = (() => {
+  const ua = navigator.userAgent, other = /CriOS/.test(ua) ? 'Chrome' : /FxiOS/.test(ua) ? 'Firefox' : /EdgiOS/.test(ua) ? 'Edge' : '';
+  if (iOS && navigator.standalone) return ['Close the game completely', 'Open it from your Home Screen again', 'Choose <b>Allow</b> when it asks'];
+  if (iOS && other) return [`Open your phone's <b>Settings</b> and find <b>${other}</b>`, 'Turn on <b>Camera</b> and <b>Microphone</b>', 'Come back here'];
+  if (iOS) return ['Tap the button at the left of the address bar', 'Open <b>Website Settings</b> (it may be behind •••)', 'Set <b>Camera</b> and <b>Microphone</b> to <b>Allow</b>'];
+  if (/Android/i.test(ua)) return ['Tap the small icon at the <b>left of the address</b>', 'Open <b>Permissions</b>', 'Switch on <b>Camera</b> and <b>Microphone</b>, then come back'];
+  return ['Click the small icon at the <b>left of the address</b>', 'Set <b>Camera</b> and <b>Microphone</b> to <b>Allow</b>'];
+})();
+
+/** Say what is wrong with the camera, with a button that helps. */
 function ask(kind) {
-  $('set').hidden = true; $('ask').hidden = false; $('ask').dataset.kind = kind;
+  $('set').hidden = true; $('ask').hidden = false; $('toast').classList.remove('on');
+  $('allow').replaceChildren(); $('ask-steps').innerHTML = '';
+  if (kind === 'denied') {
+    full.leave(); // the way back in is next to the address, so the address has to be on screen
+    const b = camera.button(gotCamera, () => toast('Still off. The steps under the button always work.', 5000));
+    if (b) { kind = 'chrome'; $('allow').append(b); }
+    $('ask-steps').innerHTML = (b ? '<p>Or do it by hand:</p>' : '') + STEPS.map((t) => `<li>${t}</li>`).join('');
+  }
+  $('ask').dataset.kind = kind;
   const [t, p, b] = WHY[kind];
   $('ask-title').textContent = t; $('ask-text').textContent = p; $('ask-go').hidden = !b; if (b) say($('ask-go'), b);
   body.classList.remove('cam');
@@ -259,24 +282,61 @@ async function getReady(m) {
   if (noCam && voice && !camera.mic && await camera.startMic()) audio.mic(camera.stream, true);
   if (noCam || (camera.on && camera.alive)) return settings();
   $('ask').hidden = true; $('set').hidden = true;
-  await openCamera();
+  await full.settled();
+  // Nobody should meet the phone's own question unprepared: a wrong tap there is hard to undo.
+  const known = await camera.answer(), fresh = known !== 'granted' && known !== 'denied' && known !== 'none' && !keep.get('cam', '');
+  if (body.dataset.screen !== 'check' || !$('ask').hidden || !$('set').hidden) return;
+  if (fresh) ask('first'); else await openCamera();
 }
 
 let asking = 0;
-async function openCamera() {
-  const mine = ++asking;
+async function openCamera(again = false) {
+  const mine = ++asking, since = performance.now();
   // Say what to do while the phone's own question is up; skip it when the answer is already known.
   const hint = setTimeout(() => { if (mine === asking) ask('wait'); }, 450);
   const ok = await camera.start();
   clearTimeout(hint);
   if (mine !== asking) { if (ok && !noCam && body.dataset.screen === 'start') camera.stop(); return; }
-  if (body.dataset.screen !== 'check') { camera.stop(); return; }
-  if (ok) { audio.unlock(); audio.mic(voice === false ? null : camera.stream, true); settings(); if (!camera.mic && !camera.feed) toast('No microphone, so the video will only have game sounds.'); }
-  else ask(camera.state);
+  const screen = body.dataset.screen;
+  if (screen !== 'check' && (screen !== 'play' || $('fix').hidden)) { camera.stop(); return; }
+  if (ok) { cameraOn(); return; }
+  if (camera.state !== 'denied') { ask(camera.state); return; }
+  keep.set('cam', '');
+  if (!iOS) { ask(await camera.answer() === 'prompt' ? 'closed' : 'denied'); return; }
+  // An iPhone forgets a "Don't Allow" when the page is loaded again. No answer that quick comes from a person, so it was not even asked.
+  if (again && screen === 'check' && !once.get('fresh') && performance.now() - since < 700 && once.set('fresh', '1') && once.set('back', JSON.stringify({ mode, picked, special }))) { location.reload(); return; }
+  ask(once.get('fresh') || screen === 'play' && again ? 'denied' : 'closed');
+}
+
+/** The camera works: carry on where the player was. */
+function cameraOn() {
+  keep.set('cam', '1'); noCam = false; audio.unlock();
+  if (!camera.mic && !camera.feed) toast('No microphone, so the video will only have game sounds.');
+  if (!$('fix').hidden) { body.classList.add('cam'); audio.mic(voice === false ? null : camera.stream); unfix(); return; }
+  audio.mic(voice === false ? null : camera.stream, true); settings();
+}
+async function gotCamera(stream) {
+  asking++;
+  if ($('ask').hidden) { for (const t of stream.getTracks()) t.stop(); return; }
+  await camera.use(stream); cameraOn();
+}
+/** They allowed it in the browser's settings: no need to tap anything here. */
+const allowed = () => { if (!$('ask').hidden && !camera.on && !document.hidden) openCamera(); };
+
+/** The camera button during a round: everything waits while the phone asks. */
+function fix() {
+  if (!$('fix').hidden) return;
+  if (take) take.pause(); stage.stop(); music.hold(true);
+  $('ask').hidden = true; $('fix').firstElementChild.append($('ask')); $('fix').hidden = false;
+  openCamera(true);
+}
+function unfix(go = true) {
+  $('ask').hidden = true; $('fix').hidden = true; document.querySelector('#check .sheet').prepend($('ask'));
+  if (go) { $('pause').hidden = false; comeBack(); }
 }
 
 function settings() {
-  $('ask').hidden = true; $('set').hidden = false; lobby();
+  $('ask').hidden = true; $('set').hidden = false; $('camoff').hidden = camera.on; lobby();
   body.classList.toggle('cam', camera.on); body.classList.toggle('loose', camera.on && mode === 'villain' && camera.loose);
   $('handle').value = keep.get('handle', '');
   press($('mic'), camera.mic && voice !== false); press($('snd'), !audio.muted); press($('snd2'), !audio.muted); press($('tunes'), audio.music); $('tunes').hidden = mode !== 'villain';
@@ -388,7 +448,7 @@ function leave() {
   if (music.part !== 'menu') music.stop(); // the tune between fights plays on while you look around
   stage.reset(); stage.scene = null; match = null;
   if (take) { take.drop(); take = null; }
-  $('clock').hidden = true; $('pause').hidden = true;
+  $('clock').hidden = true; $('pause').hidden = true; if (!$('fix').hidden) unfix(false);
   if (wake) { wake.release().catch(() => {}); wake = null; }
 }
 
@@ -472,6 +532,8 @@ function away() {
   if (document.hidden) { if (take) { take.pause(); stage.stop(); } else resting = setTimeout(letGo, REST); return; }
   audio.unlock();
   const screen = body.dataset.screen, back = rested; rested = false;
+  if (!$('ask').hidden && /denied|chrome|closed/.test($('ask').dataset.kind)) camera.answer().then((a) => { if (a === 'granted') allowed(); });
+  if (!$('fix').hidden) return; // the round waits for the camera
   if (back && screen === 'check' && !noCam) openCamera();
   else if (back && screen === 'play') camera.start().then((ok) => { if (ok) audio.mic(voice === false ? null : camera.stream, true); });
   if (screen === 'play' && ((take && take.paused) || (camera.on && !camera.alive))) hold();
@@ -504,11 +566,15 @@ click('back', () => { asking++; const from = picked; home(); if (from) album(); 
 click('ask-go', async () => {
   audio.unlock();
   if ($('ask').dataset.kind === 'inapp') { try { await navigator.clipboard.writeText(location.href); toast('Link copied. Paste it into Safari or Chrome.'); } catch { toast(location.href, 8000); } return; }
-  openCamera();
+  openCamera(true);
 });
-click('ask-skip', () => { asking++; noCam = true; audio.unlock(); camera.stop(); settings(); });
-click('film', () => { audio.unlock(); haptic(); $('handle').blur(); play(true); });
-click('practice', () => { audio.unlock(); $('handle').blur(); play(false); });
+click('ask-skip', () => { asking++; noCam = true; audio.unlock(); camera.stop(); if (!$('fix').hidden) unfix(); else settings(); });
+click('camoff', () => { haptic(); noCam = false; $('set').hidden = true; openCamera(true); });
+click('cam2', () => { haptic(); fix(); });
+$('start').addEventListener('click', () => { full.auto(); }, true); // before anything else, so the phone's camera question waits for it
+click('full', () => { haptic(); if (full.way === 'icon') toast('iPhones only allow this from the Home Screen. Tap Share, then “Add to Home Screen”, and open the game there.', 9000); else full.flip(); });
+click('film', () => { full.auto(); audio.unlock(); haptic(); $('handle').blur(); play(true); });
+click('practice', () => { full.auto(); audio.unlock(); $('handle').blur(); play(false); });
 click('quit', () => sure('quit', filmed(), 'Tap again to stop. This take will be lost.', () => { leave(); show('check'); getReady(mode); }));
 click('stop', finish);
 click('again0', () => sure('again0', filmed(), 'Tap again to start over. This take will be lost.', () => { const f = filming; leave(); play(f); }));
@@ -565,10 +631,15 @@ if (keep.get('muted', '')) audio.mute(true);
 if (keep.get('nomusic', '')) audio.tune(false);
 if (inApp) $('slogan').textContent = 'To save videos, tap ••• then Open in browser';
 fit();
+const corner = () => { const w = full.way, b = $('full'); b.hidden = !w || (w === 'icon' && !!inApp); b.classList.toggle('on', full.on); b.setAttribute('aria-label', full.on ? 'Leave full screen' : 'Full screen'); body.classList.toggle('hasfull', !b.hidden); };
+full.onchange = () => { corner(); fit(); }; corner();
+camera.onallow(allowed);
 
 const boot = loadRoster().then((r) => {
   roster = r;
   standing(); poster();
+  // Loaded again only so that an iPhone asks for the camera once more: back to where they were.
+  try { const b = JSON.parse(once.get('back') || 'null'); once.set('back', ''); if (b) { picked = b.picked; special = b.special; getReady(b.mode); } } catch { /* start at the front */ }
   // Fetch the first cast quietly while the poster is up.
   setTimeout(() => prepare('villain'), 500);
 }).catch((e) => { console.error(e); toast('The characters could not be loaded. Reload to try again.', 9000); });

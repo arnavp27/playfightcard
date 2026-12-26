@@ -91,6 +91,15 @@ section, #bar, #top { display: none; }
 .small { margin: 9px 0 0; font-size: 12px; line-height: 1.3; font-weight: 600; color: #4A3A05; text-align: center; }
 @media (max-height: 700px) { #title { margin-top: 9px; } .bout { min-height: 72px; padding-top: 11px; padding-bottom: 10px; } .bout .s { font-size: 13px; margin-top: 5px; } #title svg { max-height: 13vh; } }
 
+/* the whole screen, and out of it again: one button that keeps to the corner */
+#full { position: absolute; z-index: 4; top: calc(var(--st) + 12px); right: max(12px, calc(50% - 248px)); }
+#full.on .in, #full:not(.on) .out { display: none; }
+[data-screen="play"] #full { top: calc(var(--st) + 10px); right: auto; left: calc(max(12px, calc(50% - 248px)) + 58px); }
+[data-screen="start"] #full { top: calc(var(--st) + 1px); right: max(6px, calc(50% - 254px)); width: 42px; height: 42px; background: none; color: var(--ink); }
+.hasfull .topline { padding-right: 34px; }
+.hasfull #book::after { right: -4px; }
+.hasfull .head { padding-right: 72px; }
+
 #progress { position: absolute; left: 0; bottom: 0; height: 5px; width: 0; background: var(--red); }
 
 /* ---- the villain album ---- */
@@ -116,6 +125,17 @@ section, #bar, #top { display: none; }
 .sheet { background: var(--ink); padding: 14px 16px calc(var(--sb) + 10px); }
 .sheet h2 { margin: 4px 0 8px; font-size: 24px; line-height: 1.150; font-weight: 850; letter-spacing: -.01em; }
 .sheet p { margin: 0 0 16px; color: #D8CFC1; }
+.sheet ol { margin: 0 0 14px; padding: 0 0 0 22px; color: #D8CFC1; display: grid; gap: 6px; }
+.sheet ol:empty, #allow:empty { display: none; }
+.sheet ol b { color: var(--bone); }
+.sheet ol p { margin: 0 0 0 -22px; }
+[data-kind="chrome"] ol { font-size: 14px; gap: 3px; }
+#allow { margin: 0 0 14px; }
+/* Chrome draws this one. It switches itself off when it is see-through, tiny or hard to read, so it stays plain. */
+usermedia { display: block; width: 100%; height: 60px; font-size: 19px; font-weight: 800; background-color: #FFC91F; color: #14110F; border: 0; }
+#camoff { display: flex; align-items: center; gap: 10px; width: 100%; height: 48px; padding: 0 14px; margin-bottom: 10px; background: #2A2521; font-size: 15px; font-weight: 650; box-shadow: inset 0 0 0 2px var(--yellow); }
+#camoff svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#camoff b { margin-left: auto; color: var(--yellow); text-decoration: underline; text-underline-offset: 3px; }
 .row { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-flow: column; grid-auto-columns: auto; gap: 8px; margin-bottom: 10px; }
 .row.three { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); margin: 10px 0 0; }
 .field { display: flex; align-items: center; background: #2A2521; height: 52px; padding: 0 12px; min-width: 0; }
@@ -141,9 +161,11 @@ section, #bar, #top { display: none; }
 #count.on { display: grid; }
 #count svg { height: 210px; fill: var(--yellow); stroke: var(--ink); stroke-width: 5; paint-order: stroke; animation: beat .8s both; }
 @keyframes beat { from { transform: scale(1.7); opacity: 0; } 22% { transform: none; opacity: 1; } 80% { opacity: 1; } to { opacity: 0; transform: scale(.9); } }
-#top { position: absolute; left: 0; right: 0; top: calc(var(--st) + 10px); padding: 0 12px; justify-content: space-between; align-items: center; pointer-events: none; max-width: 520px; margin: 0 auto; }
+#top { position: absolute; left: 0; right: 0; top: calc(var(--st) + 10px); padding: 0 12px; gap: 10px; align-items: center; pointer-events: none; max-width: 520px; margin: 0 auto; }
 #top > * { pointer-events: auto; }
-#clock { display: flex; align-items: center; gap: 7px; background: rgba(20, 17, 15, .72); padding: 6px 12px 6px 10px; font-weight: 750; font-variant-numeric: tabular-nums; font-size: 15px; }
+.cam #cam2 { display: none; }
+.hasfull #cam2 { margin-left: 58px; }
+#clock { margin-left: auto; display: flex; align-items: center; gap: 7px; background: rgba(20, 17, 15, .72); padding: 6px 12px 6px 10px; font-weight: 750; font-variant-numeric: tabular-nums; font-size: 15px; }
 #clock b { width: 10px; height: 10px; border-radius: 50%; background: var(--red); animation: blink 1.2s infinite steps(2, jump-none); }
 #clock em { font-style: normal; }
 @keyframes blink { to { opacity: .25; } }
@@ -165,6 +187,8 @@ section, #bar, #top { display: none; }
 #play svg { width: 76px; height: 76px; padding: 20px; border-radius: 50%; background: rgba(20, 17, 15, .72); fill: var(--bone); }
 #play.going svg { opacity: 0; }
 
+#fix { position: absolute; inset: 0; z-index: 5; background: rgba(20, 17, 15, .6); display: flex; flex-direction: column; justify-content: flex-end; }
+#fix .sheet { width: 100%; max-width: 520px; margin: 0 auto; }
 #pause { position: absolute; inset: 0; z-index: 5; background: rgba(20, 17, 15, .93); font-weight: 650; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding: 24px 16px calc(var(--sb) + 40px); text-align: center; }
 #toast { position: absolute; left: 16px; right: 16px; bottom: calc(var(--sb) + 120px); margin: 0 auto; max-width: 420px; padding: 12px 16px; background: var(--bone); color: var(--ink); font-weight: 650; text-align: center; opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none; z-index: 6; }
 #toast.on { opacity: 1; transform: none; }

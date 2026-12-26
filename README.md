@@ -65,6 +65,8 @@ Run the script yourself to look at the result first. The address and whether sea
 | Sparks, shattering, lightning, and each villain's style when they arrive | `js/fx.js` |
 | The soundtrack: melodies, instruments, which villain gets which, speed | `js/music.js` |
 | Every other sound, and how loud the effects, the music and the player's voice are (`EFFECTS`, `LOUD`, `UNDER`, `VOICE` at the top) | `js/audio.js` |
+| Full screen: when it starts, and the button | `js/full.js` |
+| What the game says when the camera is off or blocked | `WHY` and `STEPS` in `js/main.js` |
 | The villain album | `js/album.js` |
 | What the phone remembers (beaten villains, attempts, settings) | `js/record.js` |
 | Who can appear on the front page | `FACES` in `js/main.js` |
@@ -95,6 +97,8 @@ To save the changes you have made since:
 - Plain HTML, CSS and JavaScript. No build step, no libraries, no downloaded fonts: the lettering is drawn by `js/type.js`, and the sounds and the music are made live by `js/audio.js` and `js/music.js`. Nothing is sampled, so there is no song for a platform to mute.
 - The app makes no requests to other sites. The video is made and kept on the phone.
 - The camera needs `https://` or `localhost`.
+- After "Never allow" a page may not ask for the camera again. Chrome 151 and newer have a button of their own that may (`<usermedia>`), so that one is shown. On an iPhone the page is loaded again, which makes it ask once more. Everybody else gets the steps for their browser.
+- On Android the first tap goes full screen. iPhones do not let web pages do that; there it works from an icon on the Home Screen.
 - The Music button on the get-ready screen leaves the soundtrack out, for people who want to put a trending song over the video.
 - Win chance is worked out live by playing the rest of the fight a few hundred times with the player's cards. It is never shown as nothing or as certain (`<3%` and `>97%` are the ends), so the ending stays open until the bell.
 - There is music from the first tap, so you can hear that the sound works before you film.
